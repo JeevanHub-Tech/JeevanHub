@@ -458,6 +458,8 @@ router.get("/user", auth, async (req, res) => {
         email: user.email,
         role: user.role,
         profileImage: user.profileImage,
+        price: user.price,
+        dietPlanFee: user.dietPlanFee,
     };
 
     if (user.role === 'admin' && user.permissions) {

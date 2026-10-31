@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Doctor = require("../models/Doctor");
 const Feedback = require("../models/Feedback");
 const DoctorData = require("../models/DoctorData");
@@ -163,6 +164,69 @@ exports.getPublicDoctorsData = async (req, res) => {
 	} catch (error) {
 		res.status(500).json({
 			message: "Failed to fetch Public Doctors",
+			error: error.message,
+		});
+	}
+};
+
+// Get Single Public Doctor Data by ID (Safe fields only)
+exports.getPublicDoctorById = async (req, res) => {
+	try {
+		const { id } = req.params;
+		if (!mongoose.Types.ObjectId.isValid(id)) {
+			return res.status(400).json({ message: "Invalid Doctor ID format" });
+		}
+
+		const doc = await Doctor.findOne({ _id: id, approvalStatus: 'Approved' })
+			.select('firstName lastName email gender designation specialization experience price dietPlanFee education languages introduction approvalStatus profileImage address zipCode upiId')
+			.lean();
+
+		if (!doc) {
+			return res.status(404).json({ message: "Doctor not found" });
+		}
+
+		const ratings = await Feedback.aggregate([
+			{ $match: { toType: 'Doctor', to: new mongoose.Types.ObjectId(id) } },
+			{ $group: { _id: '$to', averageRating: { $avg: '$stars' } } }
+		]);
+
+		const baseUrl = process.env.BASE_URL || "http://localhost:5000";
+		const specializations = Array.isArray(doc.specialization) && doc.specialization.length > 0
+			? doc.specialization
+			: doc.specialization
+				? [doc.specialization]
+				: ["Not specified"];
+
+		const formattedDoctor = {
+			_id: doc._id,
+			id: doc._id,
+			firstName: doc.firstName,
+			lastName: doc.lastName,
+			name: `${doc.firstName} ${doc.lastName}`,
+			email: doc.email,
+			gender: doc.gender,
+			designation: doc.designation,
+			specialization: specializations,
+			specializations: specializations,
+			experience: doc.experience,
+			price: doc.price,
+			pricepoint: `${doc.price || "0"}`,
+			dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
+			education: doc.education,
+			languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
+			introduction: doc.introduction || "",
+			approvalStatus: doc.approvalStatus || 'Pending',
+			profileImage: doc.profileImage
+				? (doc.profileImage.startsWith('http') ? doc.profileImage : `${baseUrl}/${doc.profileImage}`)
+				: null,
+			upiId: doc.upiId || "",
+			rating: ratings.length > 0 ? ratings[0].averageRating : null
+		};
+
+		res.status(200).json(formattedDoctor);
+	} catch (error) {
+		res.status(500).json({
+			message: "Failed to fetch Doctor",
 			error: error.message,
 		});
 	}

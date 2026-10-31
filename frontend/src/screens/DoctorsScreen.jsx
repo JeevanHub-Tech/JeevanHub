@@ -35,6 +35,11 @@ let doctorsMemoryCache = null;
 let doctorsMemoryCacheTime = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+export function clearDoctorsCache() {
+  doctorsMemoryCache = null;
+  doctorsMemoryCacheTime = 0;
+}
+
 function mapDoctorList(data) {
   const approvedDoctors = data.filter((doc) => doc.approvalStatus === "Approved");
   return approvedDoctors.map((doctor) => {
@@ -326,7 +331,7 @@ function DoctorsScreen() {
   const clearFilter = (key) => setFilter(key, "");
 
   const handleDoctorClick = (doctor) => {
-    navigate("/doctor-detail", { state: { doctor } });
+    navigate(`/doctor-detail?id=${doctor.id || doctor._id}`, { state: { doctor } });
   };
 
   const runAiMatch = useCallback(async () => {

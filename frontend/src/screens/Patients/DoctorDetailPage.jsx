@@ -27,13 +27,37 @@ function DoctorDetail() {
 	const { t, i18n } = useTranslation();
 	const location = useLocation();
 	const navigate = useNavigate();
-	const doctor = location.state?.doctor;
+	const initialDoctor = location.state?.doctor;
+	const [doctor, setDoctor] = useState(initialDoctor || null);
 
 	useEffect(() => {
-		if (!doctor) {
+		const searchParams = new URLSearchParams(location.search);
+		const doctorId = initialDoctor?._id || initialDoctor?.id || searchParams.get("id");
+
+		if (!doctorId && !initialDoctor) {
 			navigate("/doctors", { replace: true });
+			return;
 		}
-	}, [doctor, navigate]);
+
+		if (doctorId) {
+			const token = localStorage.getItem("token");
+			authFetch(`${BACKEND_URL}/api/doctors/public/${doctorId}`, {
+				headers: token ? { Authorization: `Bearer ${token}` } : {},
+			})
+				.then((res) => (res.ok ? res.json() : null))
+				.then((data) => {
+					if (data) {
+						setDoctor((prev) => ({ ...(prev || {}), ...data }));
+						if (data.upiId) {
+							setDoctorUpiId(data.upiId);
+						}
+					}
+				})
+				.catch((err) => {
+					console.error("Error fetching fresh doctor details:", err);
+				});
+		}
+	}, [initialDoctor, location.search, navigate]);
 
 	const specializations = doctor
 		? Array.isArray(doctor.specialization)
@@ -439,7 +463,13 @@ function DoctorDetail() {
 		return `${h12}:${minutes} ${ampm}`;
 	};
 
-	if (!doctor) return null;
+	if (!doctor) {
+		return (
+			<main className="flex min-h-[60vh] items-center justify-center bg-background">
+				<Loader2 className="size-8 animate-spin text-primary" />
+			</main>
+		);
+	}
 
 	const currentProfilePic =
 		doctor.profileImage && doctor.profileImage !== "undefined" && doctor.profileImage !== "null"

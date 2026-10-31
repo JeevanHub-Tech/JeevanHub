@@ -56,7 +56,20 @@
       "healthBlogsDesc": "स्वास्थ्य लेख प्रकाशित और प्रबंधित करें",
       "patientReviews": "मरीजों की समीक्षाएं",
       "patientReviewsDesc": "मरीजों से रेटिंग और प्रतिक्रिया देखें"
-    }
+    },
+    "demoVideo": {
+      "badge": "चिकित्सक मार्गदर्शिका",
+      "title": "डॉक्टर पोर्टल वॉकथ्रू",
+      "subtitle": "परामर्श स्लॉट प्रबंधित करने, वीडियो परामर्श आयोजित करने और व्यक्तिगत आहार योजनाएं अपलोड करने की पूरी प्रक्रिया देखें।",
+      "doctorGuide": "डॉक्टर वॉकथ्रू",
+      "step1Title": "1. स्लॉट एवं शुल्क प्रबंधन",
+      "step1Desc": "अपनी साप्ताहिक उपलब्धता, परामर्श समय और परामर्श शुल्क आसानी से निर्धारित करें।",
+      "step2Title": "2. वीडियो परामर्श संचालन",
+      "step2Desc": "सीधे अपने डैशबोर्ड से मरीज़ों के साथ सुरक्षित 1-ऑन-1 वीडियो कॉल में शामिल हों।",
+      "step3Title": "3. आहार योजना व ई-पर्चे",
+      "step3Desc": "मरीज़ों के लिए विस्तृत डिजिटल आहार चार्ट और आयुर्वेदिक उपचार योजनाएं अपलोड करें।"
+    },
+    "watchDemoVideo": "डॉक्टर डेमो वीडियो देखें"
   },
   "appointmentSlots": {
     "title": "मेरे अपॉइंटमेंट स्लॉट",
@@ -524,7 +537,8 @@
       "male": "पुरुष",
       "female": "महिला",
       "other": "अन्य"
-    }
+    },
+    "closeVideo": "वीडियो बंद करें"
   },
   "patientNav": {
     "home": "होम",
@@ -965,6 +979,20 @@
       "submitting": "सबमिट हो रहा है…",
       "orCallUs": "या हमें +91 8688324518 पर कॉल करें",
       "defaultError": "कुछ गलत हो गया। कृपया पुन: प्रयास करें।"
+    },
+    "demoVideo": {
+      "badge": "जीवनहब कैसे कार्य करता है",
+      "title": "देखें व्यक्तिगत आयुर्वेदिक देखभाल पाना कितना आसान है",
+      "subtitle": "प्रमाणित आयुर्वेदिक चिकित्सकों से परामर्श, व्यक्तिगत आहार योजना और प्रामाणिक औषधियां घर मंगवाने की पूरी प्रक्रिया देखें।",
+      "patientGuide": "मरीज़ वॉकथ्रू",
+      "duration": "2:15 मिनट",
+      "watchDemoBtn": "डेमो देखें",
+      "step1Title": "1. सत्यापित डॉक्टर चुनें",
+      "step1Desc": "विशेषज्ञता, भाषा और रेटिंग के आधार पर BAMS व MD प्रमाणित डॉक्टरों का चयन करें।",
+      "step2Title": "2. वीडियो परामर्श व आहार योजना",
+      "step2Desc": "सुरक्षित वीडियो परामर्श प्राप्त करें और अपनी प्रकृति अनुसार व्यक्तिगत आहार योजना पाएं।",
+      "step3Title": "3. शुद्ध औषधियां घर तक",
+      "step3Desc": "प्रयोगशाला-परीक्षित प्रामाणिक आयुर्वेदिक दवाएं सीधे अपने घर मंगवाएं।"
     }
   },
   "doctorsScreen": {
@@ -1221,88 +1249,8 @@
     "translateToHindi": "हिंदी में अनुवाद करें (Translate to Hindi)"
   },
   "adminPatient": {
-    "backToPatients": "वापस मरीज सूची पर जाएं",
-    "patientDashboard": "मरीज डैशबोर्ड",
-    "completeMedicalInfo": "संपूर्ण चिकित्सीय एवं आहार संबंधी जानकारी",
-    "updateProfile": "प्रोफाइल अपडेट करें",
-    "uploadPhoto": "फोटो अपलोड करें",
-    "dob": "जन्म तिथि",
-    "dobLabel": "जन्म तिथि:",
-    "gender": "लिंग",
-    "selectGender": "लिंग चुनें",
-    "pincode": "पिनकोड",
-    "address": "पता",
-    "patientIdLabel": "मरीज आईडी:",
-    "age": "उम्र",
-    "imageSizeLimit": "छवि 500KB से कम होनी चाहिए",
-    "onlyImagesAllowed": "केवल फोटो फाइलें स्वीकृत हैं",
-    "updateFailed": "प्रोफाइल अपडेट विफल रहा। कृपया पुनः प्रयास करें।",
-    "updateError": "प्रोफाइल अपडेट करते समय त्रुटि हुई।",
-    "tabs": {
-      "prescriptions": "नुस्खे (दवाइयां)",
-      "dietPlan": "आहार योजना",
-      "history": "इतिहास",
-      "transactions": "लेन-देन",
-      "feedback": "प्रतिक्रिया"
-    },
-    "dietPlanTitle": "आयुर्वेदिक आहार एवं कल्याण योजना",
-    "dietPlanSubtitle": "व्यक्तिगत प्रकृति-आधारित पोषण एवं जीवनशैली दिशानिर्देश",
-    "reviewedAndApproved": "{{doctor}} द्वारा समीक्षित एवं स्वीकृत",
-    "doctorNotes": "डॉक्टर की सलाह:",
-    "constitution": "प्रकृति (Constitution)",
-    "bmiCategory": "बीएमआई श्रेणी",
-    "targetedHealthFocus": "लक्षित स्वास्थ्य फोकस",
-    "sevenDayMealPlan": "7-दिवसीय भोजन योजना",
-    "cookingAndAvoidance": "पाक विधि एवं परहेज",
-    "yogaAndLifestyle": "योग एवं दिनचर्या",
-    "noMealSchedule": "कोई दैनिक भोजन अनुसूची निर्दिष्ट नहीं है।",
-    "foodsAvoidTitle": "वर्जित खाद्य एवं विरुद्ध आहार (Foods to Avoid)",
-    "doshaAggravating": "दोष-प्रकोपक आहार",
-    "healthConditionsAvoid": "स्वास्थ्य स्थिति अनुसार परहेज",
-    "seasonalRitucharya": "ऋतुचर्या अनुसार परहेज",
-    "cookingSpiceGuidelines": "खाना पकाने एवं मसालों के नियम",
-    "method": "विधि:",
-    "generalDietaryRules": "सामान्य आहार नियम",
-    "routineOverview": "दिनचर्या अवलोकन:",
-    "morningSequence": "प्रातःकालीन योग क्रम",
-    "eveningSequence": "संध्याकालीन विश्राम योग",
-    "noMorningAsanas": "कोई सुबह का आसन निर्दिष्ट नहीं है।",
-    "noEveningAsanas": "कोई शाम का आसन निर्दिष्ट नहीं है।",
-    "dailyRoutineLifestyle": "दैनिक दिनचर्या एवं जीवनशैली (Dinacharya)",
-    "weeklyDietYogaPlan": "साप्ताहिक आहार एवं योग योजना",
-    "assignedPlan": "आवंटित योजना",
-    "juiceDetox": "जूस / डिटॉक्स",
-    "yogaRoutines": "योग दिनचर्या",
-    "morningFlow": "प्रातःकालीन प्रवाह",
-    "eveningFlow": "संध्याकालीन प्रवाह",
-    "noPlanTitle": "अभी तक कोई आयुर्वेदिक आहार योजना नहीं है",
-    "noPlanDesc": "जब मरीज अपनी प्रकृति का आकलन पूरा करेगा और योजना तैयार होगी, या डॉक्टर समीक्षा करेंगे, तो वह यहां दिखाई देगी।",
-    "medicalHistoryAppointments": "चिकित्सा इतिहास एवं नियुक्तियां",
-    "upcomingSchedule": "आगामी कार्यक्रम",
-    "reasonForVisit": "परामर्श का कारण:",
-    "joinVideoConsultation": "वीडियो परामर्श में शामिल हों",
-    "videoLinkNote": "परामर्श से पहले वीडियो रूम का लिंक सक्रिय हो जाएगा",
-    "noUpcomingAppointments": "कोई आगामी नियुक्ति नहीं है",
-    "scheduledVisitsDesc": "निर्धारित मुलाकातें यहां दिखाई देंगी।",
-    "pastVisits": "पिछली मुलाकातें",
-    "cancelled": "रद्द",
-    "completed": "पूर्ण",
-    "diagnosis": "निदान (Diagnosis):",
-    "doctorNote": "डॉक्टर की सलाह:",
-    "noPastVisits": "कोई पिछला परामर्श दर्ज नहीं है",
-    "transactionHistory": "लेन-देन का इतिहास",
-    "searchTransactionsPlaceholder": "डॉक्टर, राशि या आईडी द्वारा खोजें...",
-    "transactionId": "लेन-देन आईडी",
-    "date": "तिथि",
-    "doctor": "डॉक्टर / विक्रेता",
-    "description": "विवरण",
-    "amountPaid": "भुगतान की गई राशि",
-    "consultationWith": "परामर्श:",
-    "medicineOrder": "दवा ऑर्डर",
-    "items": "वस्तुएं",
-    "consultation": "परामर्श",
-    "medicine": "दवाइयां",
-    "noTransactionsFound": "कोई लेन-देन नहीं मिला।"
+    "regionalCuisine": "क्षेत्रीय व्यंजन शैली",
+    "regionalAvoid": "बचने योग्य क्षेत्रीय व्यंजन"
   },
   "chatbot": {
     "title": "संजीवनी AI स्वास्थ्य सहायक",
@@ -2423,74 +2371,13 @@
     }
   },
   "wellnessProfileForm": {
-    "title": "आयुर्वेद वेलनेस प्रोफ़ाइल",
-    "subtitle": "जितना चाहें उतना साझा करें — यहाँ सब कुछ वैकल्पिक है और इसका उपयोग केवल आपकी व्यक्तिगत आयुर्वेदिक आहार योजना बनाने के लिए किया जाता है।",
-    "basicDetails": "बुनियादी विवरण",
-    "heightCm": "ऊंचाई (सेमी)",
-    "weightKg": "वजन (किग्रा)",
-    "bodyType": "शारीरिक संरचना",
-    "optional": "(वैकल्पिक)",
-    "selectBodyType": "शारीरिक संरचना चुनें",
-    "bmi": "बीएमआई (BMI):",
-    "healthInfo": "स्वास्थ्य संबंधी जानकारी",
-    "conditions": {
-      "diabetes": "मधुमेह (Diabetes)",
-      "highBP": "उच्च रक्तचाप (High BP)",
-      "obesityFocus": "वजन प्रबंधन (Weight management)",
-      "skinDisease": "त्वचा रोग (एक्जिमा/सोरायसिस/दाने)",
-      "jointPainArthritis": "जोड़ों का दर्द / गठिया (Arthritis)",
-      "digestiveIssues": "पाचन संबंधी समस्याएं (एसिडिटी/गैस्ट्राइटिस)",
-      "respiratoryIssues": "श्वसन संबंधी समस्याएं"
-    },
-    "otherConditions": "अन्य स्वास्थ्य स्थितियां",
-    "medications": "वर्तमान दवाइयां",
-    "allergies": "एलर्जी / खाद्य प्रतिबंध",
-    "commaSeparated": "अल्पविराम (comma) से अलग करें",
-    "lifestyle": "जीवनशैली",
-    "activityLevel": "दैनिक गतिविधि स्तर",
-    "select": "चुनें",
-    "activityLevels": {
-      "sedentary": "आरामदायक / गतिहीन (Sedentary)",
-      "light": "हल्की (Light)",
-      "moderate": "मध्यम (Moderate)",
-      "active": "सक्रिय (Active)"
-    },
-    "sleepHours": "नींद के घंटे",
-    "sleepQuality": "नींद की गुणवत्ता",
-    "sleepQualities": {
-      "poor": "खराब (Poor)",
-      "fair": "मध्यम (Fair)",
-      "good": "अच्छी (Good)"
-    },
-    "stressLevel": "तनाव स्तर",
-    "stressLevels": {
-      "low": "कम (Low)",
-      "moderate": "मध्यम (Moderate)",
-      "high": "अधिक (High)"
-    },
-    "exerciseHabits": "व्यायाम की आदतें",
-    "exerciseHabitsPlaceholder": "उदा. योग सप्ताह में 3 बार",
-    "workRoutine": "कार्य दिनचर्या",
-    "workRoutinePlaceholder": "उदा. डेस्क जॉब, सुबह 9 से शाम 6",
-    "foodHabits": "खान-पान की आदतें",
-    "dietType": "आहार प्रकार",
-    "dietTypes": {
-      "vegetarian": "शाकाहारी (Vegetarian)",
-      "non_vegetarian": "मांसाहारी (Non-vegetarian)",
-      "eggetarian": "अंडा युक्त शाकाहारी (Eggetarian)",
-      "vegan": "वीगन (Vegan)"
-    },
-    "waterIntakeLiters": "पानी का सेवन (लीटर/दिन)",
-    "preferredFoods": "पसंदीदा खाद्य पदार्थ",
-    "dislikedFoods": "नापसंद खाद्य पदार्थ",
-    "eatingTimings": "भोजन का समय",
-    "eatingTimingsPlaceholder": "उदा. सुबह 8 बजे नाश्ता, दोपहर 1 बजे खाना, रात 8 बजे खाना",
-    "retakeAssessment": "प्रकृति मूल्यांकन पुनः लें",
-    "cancel": "रद्द करें",
-    "saveProfile": "प्रोफ़ाइल सहेजें",
-    "saving": "सहेजा जा रहा है…",
-    "savedSuccess": "वेलनेस प्रोफ़ाइल सहेज ली गई है।",
-    "saveFailed": "वेलनेस प्रोफ़ाइल सहेजने में विफल।"
+    "regionalPreference": "क्षेत्रीय खान-पान प्राथमिकता",
+    "regionalPreferences": {
+      "north_indian": "🍲 उत्तर भारतीय (North Indian)",
+      "south_indian": "🥥 दक्षिण भारतीय (South Indian)",
+      "indo_chinese": "🥢 इंडो-चाइनीज (Indo-Chinese)",
+      "no_preference": "🌿 कोई विशेष प्राथमिकता नहीं"
+    }
   },
   "prescriptions": {
     "medicinesTitle": "दवाइयां, जड़ी-बूटियां और सप्लीमेंट्स",
@@ -2757,18 +2644,5 @@
       "tipsTitle": "वैद्य की रसोई संबंधी सलाह",
       "copyRecipe": "रेसिपी कॉपी करें"
     }
-  },
-  "wellnessProfileForm": {
-    "regionalPreference": "क्षेत्रीय खान-पान प्राथमिकता",
-    "regionalPreferences": {
-      "north_indian": "🍲 उत्तर भारतीय (North Indian)",
-      "south_indian": "🥥 दक्षिण भारतीय (South Indian)",
-      "indo_chinese": "🥢 इंडो-चाइनीज (Indo-Chinese)",
-      "no_preference": "🌿 कोई विशेष प्राथमिकता नहीं"
-    }
-  },
-  "adminPatient": {
-    "regionalCuisine": "क्षेत्रीय व्यंजन शैली",
-    "regionalAvoid": "बचने योग्य क्षेत्रीय व्यंजन"
   }
 }

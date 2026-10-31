@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { ArrowRight, Check, Leaf } from "lucide-react";
+import { ArrowRight, Check, Leaf, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +14,13 @@ function HeroSection() {
 
   const handleConsultButtonClick = () => {
     navigate(auth?.token ? "/doctors" : "/signin");
+  };
+
+  const handleWatchDemoClick = () => {
+    const el = document.getElementById("patient-demo-section");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   return (
@@ -44,6 +51,15 @@ function HeroSection() {
             </Button>
             <Button variant="outline" size="lg" onClick={() => navigate("/treatments")} className="h-12 rounded-md px-6 text-base">
               {t("homeScreen.exploreTreatments", "Explore treatments")}
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={handleWatchDemoClick}
+              className="h-12 rounded-md px-5 text-base gap-2 bg-card/60 backdrop-blur-xs hover:border-primary/50"
+            >
+              <Play className="size-4 fill-primary text-primary" />
+              {t("homeScreen.demoVideo.watchDemoBtn", "Watch Demo")}
             </Button>
           </div>
           <ul className="mt-8 grid gap-3 text-sm font-medium text-muted-foreground sm:grid-cols-3 sm:gap-5">

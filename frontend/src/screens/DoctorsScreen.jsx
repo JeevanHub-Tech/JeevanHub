@@ -470,8 +470,8 @@ function DoctorsScreen() {
         </Card>
       </div>
 
-      <div className="mx-auto flex max-w-6xl items-start gap-6 px-4 sm:px-6 lg:px-8">
-        <aside className="sticky top-6 w-full flex-none max-md:static md:w-70">
+      <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 sm:px-6 md:flex-row lg:px-8">
+        <aside className="w-full flex-none md:sticky md:top-6 md:w-70">
           <button
             type="button"
             className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-4.5 py-4 text-left text-base font-semibold text-foreground shadow-(--jh-shadow-rest)"
@@ -593,7 +593,7 @@ function DoctorsScreen() {
           </div>
         </aside>
 
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 flex-1">
           <div className="mb-4.5 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2.5">
             <span className="text-sm font-semibold whitespace-nowrap text-muted-foreground">
               {status === "ready"

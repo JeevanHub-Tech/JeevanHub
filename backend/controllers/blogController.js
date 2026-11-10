@@ -1,4 +1,5 @@
 const Blog = require('../models/Blog');
+const AIBlog = require('../models/AIBlog');
 const Doctor = require('../models/Doctor');
 const Admin = require('../models/Admin'); // You'll need to create this model if it doesn't exist
 
@@ -71,8 +72,28 @@ exports.getBlogsByAuthor = async (req, res) => {
 exports.getOneBlog = async (req, res) => {
     try {
         const blog = await Blog.findById(req.params.id);
-        if (!blog) return res.status(404).json({ message: 'Blog not found' });
-        res.status(200).json(blog);
+        if (blog) return res.status(200).json(blog);
+
+        const aiBlog = await AIBlog.findById(req.params.id).lean();
+        if (!aiBlog) return res.status(404).json({ message: 'Blog not found' });
+
+        const isVideo = Boolean(aiBlog.content?.videos?.length) ||
+            Boolean(aiBlog.content?.embeds?.some((e) => e.type === 'youtube')) ||
+            /<iframe|<video/i.test(aiBlog.content?.html || '');
+
+        return res.status(200).json({
+            _id: aiBlog._id,
+            title: aiBlog.title,
+            description: aiBlog.content?.html || '',
+            date: aiBlog.timestamp,
+            authorName: aiBlog.user?.name || 'Admin',
+            category: (aiBlog.tags || []).join(', '),
+            tags: aiBlog.tags || [],
+            type: isVideo ? 'Video' : 'ai',
+            videos: aiBlog.content?.videos || [],
+            embeds: aiBlog.content?.embeds || [],
+            image: aiBlog.content?.images?.[0]?.url || null,
+        });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

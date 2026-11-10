@@ -129,7 +129,7 @@ const Transactions = ({ bookings, patientId }) => {
 							filteredTransactions.map((tItem) => (
 								<TableRow key={tItem.id} className="hover:bg-secondary/30">
 									<TableCell className="px-6 py-3">
-										<span className="inline-block max-w-[150px] truncate rounded-(--jh-radius-sm) bg-secondary px-2 py-1 font-mono text-[0.8125rem] text-muted-foreground">
+										<span className="inline-block whitespace-nowrap rounded-(--jh-radius-sm) bg-secondary px-2 py-1 font-mono text-[0.8125rem] text-muted-foreground">
 											{tItem.id}
 										</span>
 									</TableCell>

@@ -20,6 +20,20 @@ const tabs = [
 	{ value: "video", label: "Videos", icon: Play },
 ];
 
+const isVideoItem = (item) =>
+	item?.type === "Video" ||
+	Boolean(item?.videos?.length) ||
+	Boolean(item?.embeds?.some((e) => e.type === "youtube")) ||
+	/<iframe|<video/i.test(item?.description || "");
+
+const getItemTags = (item) => {
+	if (Array.isArray(item?.tags) && item.tags.length > 0) return item.tags;
+	if (typeof item?.category === "string" && item.category.trim()) {
+		return item.category.split(",").map((t) => t.trim()).filter(Boolean);
+	}
+	return [];
+};
+
 function BlogsVideosScreen() {
 	const { t } = useTranslation();
 	const [activeTab, setActiveTab] = useState("all");
@@ -29,7 +43,8 @@ function BlogsVideosScreen() {
 	const [loading, setLoading] = useState(true);
 	const navigate = useNavigate();
 
-	const scrollToContent = () => {
+	const scrollToContent = (nextTab) => {
+		if (nextTab) setActiveTab(nextTab);
 		document.getElementById("content-section")?.scrollIntoView({ behavior: "smooth" });
 	};
 
@@ -47,16 +62,17 @@ function BlogsVideosScreen() {
 	}, []);
 
 	const filteredData = blogs.filter((item) => {
+		const isVideo = isVideoItem(item);
 		const matchesTab =
 			activeTab === "all" ||
-			(activeTab === "blog" && (item.type === "normal" || item.type === "ai")) ||
-			(activeTab === "video" && item.type === "Video");
+			(activeTab === "blog" && !isVideo) ||
+			(activeTab === "video" && isVideo);
 
 		const contentText = item.description;
-		const itemTags = item.type === "normal" ? (item.category ? [item.category] : []) : item.tags;
+		const itemTags = getItemTags(item);
 
 		const matchesCategory =
-			category === "all" || itemTags?.some((tag) => tag.toLowerCase() === category.toLowerCase());
+			category === "all" || itemTags.some((tag) => tag.toLowerCase() === category.toLowerCase());
 
 		const matchesSearch =
 			item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -78,11 +94,11 @@ function BlogsVideosScreen() {
 						{t("blogsVideos.subtitle", "Explore expert articles and videos on Ayurveda, wellness, and natural living.")}
 					</p>
 					<div className="mt-8 flex flex-wrap justify-center gap-4">
-						<Button size="lg" onClick={scrollToContent}>
+						<Button size="lg" onClick={() => scrollToContent("blog")}>
 							<BookOpen data-icon="inline-start" />
 							{t("blogsVideos.readMore", "Explore Articles")}
 						</Button>
-						<Button size="lg" variant="secondary" onClick={scrollToContent}>
+						<Button size="lg" variant="secondary" onClick={() => scrollToContent("video")}>
 							<Play data-icon="inline-start" />
 							{t("blogsVideos.watchVideo", "Watch Videos")}
 						</Button>
@@ -143,16 +159,22 @@ function BlogsVideosScreen() {
 				) : filteredData.length > 0 ? (
 					<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
 						{filteredData.map((item, index) => {
+							const isVideo = isVideoItem(item);
 							const rawHtmlContent = item.description;
 							const previewText = rawHtmlContent
 								? rawHtmlContent.replace(/<[^>]*>/g, "").slice(0, 90)
 								: "No content available...";
 							const imageUrl = item.image || "/images/blog_img.jpg";
-							const itemTags = item.type === "normal" ? (item.category ? [item.category] : []) : item.tags || [];
+							const itemTags = getItemTags(item);
 							const itemAuthor = item.authorName || (item.user ? item.user.name : "Anonymous");
+							const openItem = () => navigate(`/blog/${item._id}`, { state: { blog: item } });
 
 							return (
-								<Card key={item._id || index} className="overflow-hidden py-0">
+								<Card
+									key={item._id || index}
+									onClick={openItem}
+									className="cursor-pointer overflow-hidden py-0 transition-shadow hover:shadow-md"
+								>
 									<div className="relative h-32 sm:h-36">
 										<img
 											src={imageUrl}
@@ -163,6 +185,13 @@ function BlogsVideosScreen() {
 												e.currentTarget.src = "/images/blog_img.jpg";
 											}}
 										/>
+										{isVideo ? (
+											<div className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors hover:bg-black/35">
+												<span className="flex size-11 items-center justify-center rounded-full bg-primary/90 text-primary-foreground shadow-lg">
+													<Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />
+												</span>
+											</div>
+										) : null}
 									</div>
 									<div className="flex flex-1 flex-col gap-1.5 p-3.5 text-center">
 										<p className="text-xs text-muted-foreground">{formatDate(item.date)}</p>
@@ -179,9 +208,19 @@ function BlogsVideosScreen() {
 										<Button
 											size="sm"
 											className="mt-1 self-center"
-											onClick={() => navigate(`/blog/${item._id}`, { state: { blog: item } })}
+											onClick={(e) => {
+												e.stopPropagation();
+												openItem();
+											}}
 										>
-											Read Article
+											{isVideo ? (
+												<>
+													<Play data-icon="inline-start" className="size-3.5" />
+													{t("blogsVideos.watchVideo", "Watch Video")}
+												</>
+											) : (
+												t("blogsVideos.readMore", "Read Article")
+											)}
 										</Button>
 									</div>
 								</Card>

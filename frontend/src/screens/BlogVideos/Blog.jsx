@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { renderTwitterEmbeds } from "@/lib/twitterWidgets";
 import { formatDate } from "@/lib/date";
+import { BACKEND_URL } from "@/config";
 
 export default function Blog() {
 	const { t, i18n } = useTranslation();
@@ -29,7 +30,7 @@ export default function Blog() {
 		if (!blog && id) {
 			setLoading(true);
 			axios
-				.get(`/api/blogs/${id}`)
+				.get(`${BACKEND_URL}/api/blogs/${id}`)
 				.then((res) => {
 					setBlog(res.data);
 					if (res.data?.translations?.hi) {
@@ -53,7 +54,7 @@ export default function Blog() {
 
 		setIsTranslating(true);
 		try {
-			const res = await axios.post(`/api/blogs/${blogId}/translate`, {
+			const res = await axios.post(`${BACKEND_URL}/api/blogs/${blogId}/translate`, {
 				targetLang: "hi",
 			});
 			setTranslatedData(res.data);
@@ -105,6 +106,7 @@ export default function Blog() {
 	const displayContent = showTranslated && translatedData?.description ? translatedData.description : (blog.description || "<h2>Content not found.</h2>");
 	const displayDate = formatDate(blog.date, "Date unavailable");
 	const mainImageUrl = blog.image;
+	const hasEmbeddedVideo = /<iframe|<video/i.test(displayContent || "");
 
 	return (
 		<main className="min-h-screen bg-background">
@@ -148,7 +150,7 @@ export default function Blog() {
 					</Button>
 				</div>
 
-				{mainImageUrl ? (
+				{mainImageUrl && !hasEmbeddedVideo ? (
 					<img
 						src={mainImageUrl}
 						alt={displayTitle || "Blog header"}
@@ -178,7 +180,7 @@ export default function Blog() {
 
 				<div
 					ref={contentRef}
-					className="jh-blog-content py-4 leading-relaxed text-foreground [&_a]:cursor-pointer [&_a]:text-primary [&_a]:underline [&_a:hover]:no-underline [&_a:visited]:text-primary/70 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-secondary [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm [&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-(--jh-ink-strong) [&_h2]:mt-6 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-(--jh-ink-strong) [&_h3]:mt-5 [&_h3]:mb-2.5 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-(--jh-ink-strong) [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-lg [&_li]:text-foreground [&_li_p]:my-0 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-3 [&_strong]:font-semibold [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-5"
+					className="jh-blog-content py-4 leading-relaxed text-foreground [&_a]:cursor-pointer [&_a]:text-primary [&_a]:underline [&_a:hover]:no-underline [&_a:visited]:text-primary/70 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-secondary [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm [&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-(--jh-ink-strong) [&_h2]:mt-6 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-(--jh-ink-strong) [&_h3]:mt-5 [&_h3]:mb-2.5 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-(--jh-ink-strong) [&_iframe]:my-4 [&_iframe]:aspect-video [&_iframe]:h-auto [&_iframe]:w-full [&_iframe]:rounded-xl [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-lg [&_li]:text-foreground [&_li_p]:my-0 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-3 [&_strong]:font-semibold [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-5 [&_video]:my-4 [&_video]:w-full [&_video]:rounded-xl"
 					dangerouslySetInnerHTML={{ __html: displayContent }}
 				/>
 			</div>

@@ -8,25 +8,31 @@ import doctorPoster from "../../media/appoint1.jpg";
 
 /**
  * 💡 DOCTOR DEMO VIDEO CONFIGURATION:
- * When your doctor walkthrough video is ready, paste the URL below (YouTube embed, Vimeo, Cloudinary, or direct MP4).
- * Once added, opening the demo video screen will play it right here.
+ * English and Hindi doctor walkthrough videos hosted on Cloudinary.
+ * Automatically selects the video matching the active website language (en / hi).
  */
-const DOCTOR_DEMO_VIDEO_URL = "";
+const DOCTOR_DEMO_VIDEO_URLS = {
+  en: "https://res.cloudinary.com/etzpzfcg/video/upload/v1796583193/jeevanhub/demo-videos/doctor-demo-en.mp4",
+  hi: "https://res.cloudinary.com/etzpzfcg/video/upload/v1796583202/jeevanhub/demo-videos/doctor-demo-hi.mp4",
+};
 
 export default function DoctorDemoSection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
+  const currentLang = i18n.language?.startsWith("hi") ? "hi" : "en";
+  const videoUrl = DOCTOR_DEMO_VIDEO_URLS[currentLang] || DOCTOR_DEMO_VIDEO_URLS.en;
+
   const isEmbed =
-    DOCTOR_DEMO_VIDEO_URL &&
-    (DOCTOR_DEMO_VIDEO_URL.includes("youtube.com") ||
-      DOCTOR_DEMO_VIDEO_URL.includes("youtu.be") ||
-      DOCTOR_DEMO_VIDEO_URL.includes("vimeo.com"));
+    videoUrl &&
+    (videoUrl.includes("youtube.com") ||
+      videoUrl.includes("youtu.be") ||
+      videoUrl.includes("vimeo.com"));
 
   const handleOpenVideoScreen = () => {
     setIsVisible(true);
-    if (DOCTOR_DEMO_VIDEO_URL) {
+    if (videoUrl) {
       setIsPlaying(true);
     }
   };
@@ -80,11 +86,12 @@ export default function DoctorDemoSection() {
 
       {/* 16:9 Video Screen */}
       <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-slate-950 shadow-inner">
-        {isPlaying && DOCTOR_DEMO_VIDEO_URL ? (
+        {isPlaying && videoUrl ? (
           isEmbed ? (
             <iframe
-              src={`${DOCTOR_DEMO_VIDEO_URL}${
-                DOCTOR_DEMO_VIDEO_URL.includes("?") ? "&" : "?"
+              key={videoUrl}
+              src={`${videoUrl}${
+                videoUrl.includes("?") ? "&" : "?"
               }autoplay=1`}
               title="Doctor Portal Walkthrough Video"
               className="size-full border-0"
@@ -93,7 +100,8 @@ export default function DoctorDemoSection() {
             />
           ) : (
             <video
-              src={DOCTOR_DEMO_VIDEO_URL}
+              key={videoUrl}
+              src={videoUrl}
               controls
               autoPlay
               className="size-full object-cover"
@@ -104,10 +112,10 @@ export default function DoctorDemoSection() {
         ) : (
           <div
             onClick={() => {
-              if (DOCTOR_DEMO_VIDEO_URL) setIsPlaying(true);
+              if (videoUrl) setIsPlaying(true);
             }}
             className={`group relative size-full ${
-              DOCTOR_DEMO_VIDEO_URL ? "cursor-pointer" : "cursor-default"
+              videoUrl ? "cursor-pointer" : "cursor-default"
             }`}
           >
             {/* Poster Preview Image */}

@@ -197,7 +197,7 @@ function AppointedDoctor() {
 				bookingId: bookingId,
 			}).toString();
 
-			navigate(`/payment2?${query}`, "_blank");
+			navigate(`/payment2?${query}`);
 		} catch (error) {
 			console.error("Error fetching QR code:", error);
 			alert("Failed to fetch QR code. Please try again later.");

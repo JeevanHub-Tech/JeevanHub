@@ -373,11 +373,14 @@ exports.getProcessedSlotsForDate = async (req, res) => {
         // 4. Sort by time
         const timeToMinutes = (time) => {
             if (!time) return 0;
-            const [timeStr, modifier] = time.split(' ');
+            const trimmed = String(time).trim();
+            const [timeStr, rawModifier] = trimmed.split(/\s+/);
+            const modifier = rawModifier ? rawModifier.toUpperCase() : null;
             let [hours, minutes] = timeStr.split(':').map(Number);
-            if (hours === 12) hours = 0;
-            if (modifier === 'PM') hours += 12;
-            return hours * 60 + minutes;
+            if (Number.isNaN(hours)) return 0;
+            if (modifier === 'AM' && hours === 12) hours = 0;
+            if (modifier === 'PM' && hours < 12) hours += 12;
+            return hours * 60 + (minutes || 0);
         };
         baseSlots.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
@@ -389,17 +392,19 @@ exports.getProcessedSlotsForDate = async (req, res) => {
 
         const Booking = require('../models/Booking');
         const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const bookings = await Booking.find({
             doctorId,
             dateOfAppointment: { $gte: startOfDay, $lte: endOfDay },
             $or: [
                 { requestAccept: 'accepted' },
-                { requestAccept: 'pending', amountPaid: 0 },
+                { requestAccept: 'pending', amountPaid: 0, createdAt: { $gte: oneDayAgo } },
                 { 
                     requestAccept: 'pending', 
                     amountPaid: { $gt: 0 },
                     $or: [
                         { 'paymentScreenshots.0': { $exists: true } },
+                        { paymentStatus: 'Completed' },
                         { createdAt: { $gte: tenMinutesAgo } }
                     ]
                 }

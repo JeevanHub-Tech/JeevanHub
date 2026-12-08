@@ -99,4 +99,56 @@ const startShipmentPayoutHoldIfDelivered = (order, shipment, status) => {
     return false;
 };
 
-module.exports = { PAYOUT_HOLD_GRACE_MS, getPayoutHoldGraceMs, startPayoutHoldIfDelivered, startShipmentPayoutHoldIfDelivered };
+/**
+ * Ensures every delivered retailer in `order` has a per-shipment payout hold initialized.
+ * Handles manual delivery updates (`PUT /api/orders/status`) and pre-delivered AWB links
+ * consistently with Delhivery tracking transitions so cron payouts pick them up.
+ */
+const ensureDeliveredShipmentsPayoutHold = (order, targetRetailerId = null) => {
+    if (!order || order.paymentMethod !== 'onlinePayment' || order.paymentStatus !== 'paid') {
+        return false;
+    }
+
+    if (!Array.isArray(order.shipments)) {
+        order.shipments = [];
+    }
+
+    const retailerIds = new Set();
+    for (const item of (order.items || [])) {
+        const rId = item.medicineId?.retailerId?._id || item.medicineId?.retailerId || item.retailerId;
+        if (!rId) continue;
+        if (targetRetailerId && String(rId) !== String(targetRetailerId)) continue;
+        if (item.itemStatus === 'delivered' || order.orderStatus === 'delivered') {
+            retailerIds.add(String(rId));
+        }
+    }
+
+    let startedAny = false;
+    for (const rId of retailerIds) {
+        let shipment = order.shipments.find(s => s.retailerId && String(s.retailerId) === rId);
+        if (!shipment) {
+            order.shipments.push({
+                platform: null,
+                retailerId: rId,
+                creationMethod: 'manual',
+                lastPolledStatus: 'Delivered',
+                lastPolledStatusCode: 'DL',
+                payout: { status: 'not_applicable' }
+            });
+            shipment = order.shipments[order.shipments.length - 1];
+        }
+        if (startShipmentPayoutHoldIfDelivered(order, shipment, 'delivered')) {
+            startedAny = true;
+        }
+    }
+
+    return startedAny;
+};
+
+module.exports = {
+    PAYOUT_HOLD_GRACE_MS,
+    getPayoutHoldGraceMs,
+    startPayoutHoldIfDelivered,
+    startShipmentPayoutHoldIfDelivered,
+    ensureDeliveredShipmentsPayoutHold
+};

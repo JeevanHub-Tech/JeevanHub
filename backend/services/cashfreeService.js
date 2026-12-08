@@ -42,7 +42,7 @@ const getPayoutConfig = () => {
  * @param {string} [params.returnUrl] Browser redirect return URL
  * @param {Object} [params.orderMeta] Extra metadata
  */
-exports.createPgOrder = async ({ orderId, orderAmount, orderCurrency = 'INR', customer, returnUrl, orderMeta = {} }) => {
+exports.createPgOrder = async ({ orderId, orderAmount, orderCurrency = 'INR', customer, returnUrl, orderMeta = {}, orderTags }) => {
     const config = getPgConfig();
     if (!config.appId || !config.secretKey) {
         throw new Error('Cashfree Payment Gateway credentials are not configured');
@@ -64,7 +64,8 @@ exports.createPgOrder = async ({ orderId, orderAmount, orderCurrency = 'INR', cu
         order_meta: {
             return_url: returnUrl || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/order-success?order_id={order_id}`,
             ...orderMeta
-        }
+        },
+        ...(orderTags && Object.keys(orderTags).length > 0 ? { order_tags: orderTags } : {})
     };
 
     try {

@@ -18,19 +18,24 @@ function PaymentPage() {
 	const [bookingId, setBookingId] = useState("");
 	const [paymentScreenshot, setPaymentScreenshot] = useState(null);
 	const [error, setError] = useState(null);
+	const [gatewayError, setGatewayError] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [payingOnline, setPayingOnline] = useState(false);
 
 	const handleCashfreeOnlinePayment = async () => {
 		setPayingOnline(true);
-		setError(null);
+		setGatewayError(null);
 		try {
 			const token = localStorage.getItem("token");
 			const res = await authFetch(`${BACKEND_URL}/api/payment/create-order`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-				body: JSON.stringify({ amount: Number(price) })
+				body: JSON.stringify({
+					amount: Number(price),
+					bookingId,
+					purpose: "consultation"
+				})
 			});
 			const cfOrder = await res.json();
 			if (!res.ok || !cfOrder.payment_session_id) {
@@ -41,15 +46,27 @@ function PaymentPage() {
 				throw new Error("Cashfree SDK is loading. Please try again in a moment.");
 			}
 
+			try {
+				sessionStorage.setItem("jh_pending_cashfree_order", JSON.stringify({
+					type: "consultation",
+					bookingId,
+					cashfreeOrderId: cfOrder.order_id
+				}));
+			} catch {}
+
 			const cashfree = window.Cashfree({ mode: CASHFREE_ENV });
 			const result = await cashfree.checkout({
 				paymentSessionId: cfOrder.payment_session_id,
 				redirectTarget: "_modal"
 			});
 
-			if (result.error) {
+			if (result?.redirect) {
+				return;
+			}
+			if (result?.error) {
+				try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 				console.error("Cashfree checkout error:", result.error);
-				setError(result.error.message || "Payment was not completed.");
+				setGatewayError(result.error.message || "Payment was not completed.");
 				setPayingOnline(false);
 				return;
 			}
@@ -65,11 +82,12 @@ function PaymentPage() {
 			const verifyData = await verifyRes.json();
 			if (!verifyRes.ok) throw new Error(verifyData.error || "Payment verification failed");
 
+			try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 			alert("Payment successful! Your appointment is confirmed.");
 			navigate("/patient-home");
 		} catch (err) {
 			console.error("Online payment error:", err);
-			setError(err.message || "Payment failed");
+			setGatewayError(err.message || "Payment failed");
 		} finally {
 			setPayingOnline(false);
 		}
@@ -176,6 +194,11 @@ function PaymentPage() {
 						</p>
 
 						<div className="flex flex-col gap-2">
+							{gatewayError && (
+								<p className="rounded-(--jh-radius-md) bg-destructive/10 px-3 py-2 text-xs text-destructive">
+									{gatewayError}
+								</p>
+							)}
 							<Button 
 								type="button" 
 								onClick={handleCashfreeOnlinePayment} 

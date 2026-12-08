@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Package, CheckCircle2, Truck, AlertTriangle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 import { authFetch } from "../../../utils/authFetch";
@@ -47,7 +48,7 @@ const fetchRetailerOrders = async (retailerId, setOrders, setLoading, setError) 
 };
 
 const RetailerOrdersTab = ({ retailerId }) => {
-	const [, setLoading] = useState(false);
+	const [loading, setLoading] = useState(Boolean(retailerId));
 	const [error, setError] = useState(null);
 	const [orders, setOrders] = useState([]);
 
@@ -56,6 +57,15 @@ const RetailerOrdersTab = ({ retailerId }) => {
 			fetchRetailerOrders(retailerId, setOrders, setLoading, setError);
 		}
 	}, [retailerId]);
+
+	if (loading) {
+		return (
+			<div className="flex flex-col gap-3">
+				<Skeleton className="h-12 w-full" />
+				<Skeleton className="h-40 w-full" />
+			</div>
+		);
+	}
 
 	if (error) {
 		return (

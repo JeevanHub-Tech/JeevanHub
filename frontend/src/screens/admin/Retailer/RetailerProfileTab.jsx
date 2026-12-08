@@ -9,18 +9,18 @@ const RetailerProfileTab = ({ retailer }) => {
 		return <p className="mt-4 text-center text-muted-foreground">Retailer data is not available.</p>;
 	}
 
-	const capitalizeFirstLetter = (string) => string.charAt(0).toUpperCase() + string.slice(1);
+	const capitalizeFirstLetter = (string) => (string ? string.charAt(0).toUpperCase() + string.slice(1) : "—");
 
 	const businessRows = [
-		{ label: "Business Name", value: retailer.BusinessName },
-		{ label: "License Number", value: retailer.licenseNumber },
-		{ label: "Date of Birth", value: formatDate(retailer.dob) },
+		{ label: "Business Name", value: retailer.BusinessName || "—" },
+		{ label: "License Number", value: retailer.licenseNumber || "—" },
+		{ label: "Date of Birth", value: retailer.dob ? formatDate(retailer.dob) : "—" },
 	];
 
 	const contactRows = [
-		{ label: "Email", icon: AtSign, value: retailer.email },
-		{ label: "Phone", icon: Phone, value: retailer.phone },
-		{ label: "Address", icon: MapPin, value: retailer.zipCode },
+		{ label: "Email", icon: AtSign, value: retailer.email || "—" },
+		{ label: "Phone", icon: Phone, value: retailer.phone || "—" },
+		{ label: "Address", icon: MapPin, value: retailer.zipCode || "—" },
 	];
 
 	return (

@@ -144,6 +144,8 @@ const bookingSchema = new mongoose.Schema({
 		cashfreeOrderId: { type: String },
 		cashfreePaymentId: { type: String },
 		cashfreePaymentSessionId: { type: String },
+		dietPlanCashfreeOrderId: { type: String },
+		dietPlanCashfreePaymentId: { type: String },
 		amount: { type: Number },
 		currency: { type: String, default: "INR" },
 		status: { type: String, enum: ["created", "paid", "failed"], default: "created" },

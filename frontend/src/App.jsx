@@ -53,6 +53,7 @@ const HealthBlogs = lazy(() => import('./screens/Doctors/HealthBlogs'));
 const WriteBlog = lazy(() => import('./screens/Doctors/WriteBlog'));
 const TreatmentDetailsScreen = lazy(() => import('./screens/TreatmentDetailsScreen'));
 const CheckoutScreen = lazy(() => import('./screens/CheckoutScreen'));
+const OrderSuccess = lazy(() => import('./screens/OrderSuccess'));
 
 // Legal & Compliance screens (Cashfree activation)
 const ContactUs = lazy(() => import('./screens/ContactUs'));
@@ -254,6 +255,7 @@ function App() {
             <Route path="/order-history" element={<OrderHistory />} />
             <Route path="/doctor-reviews" element={<DoctorReviewsPage />} />
             <Route path="/checkout" element={<CheckoutScreen />} />
+            <Route path="/order-success" element={<OrderSuccess />} />
             <Route path="/retailer-analytics" element={<RetailerAnalytics />} />
             <Route path="/retailer-notifications" element={<RetailerNotification />} />
             <Route path="/my-orders" element={<MyOrders />} />

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Loader2, ShoppingCart, X } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Loader2, ShoppingCart, Stethoscope, X } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
+import { CartContext } from '../context/CartContext';
 import { authFetch } from '../utils/authFetch';
 import { BACKEND_URL, CASHFREE_ENV } from '../config';
-import { getCheckoutCartUrl, getDefaultCartItems } from '../utils/cartData';
+import { getCheckoutCartItems, getCheckoutCartUrl, getDoctorCart } from '../utils/cartData';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,11 +52,15 @@ const PAYMENT_METHODS = [
 
 const CheckoutScreen = () => {
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const doctorId = searchParams.get('doctorId');
 	const { auth } = useContext(AuthContext);
+	const cartContext = useContext(CartContext);
 	const userId = auth?.user?.id;
 
 	// State variables
 	const [cartItems, setCartItems] = useState([]);
+	const [doctorCartName, setDoctorCartName] = useState('');
 	const [cartLoading, setCartLoading] = useState(true);
 	const [currentStepIndex, setCurrentStepIndex] = useState(0);
 	const [address, setAddress] = useState({
@@ -117,7 +122,7 @@ const CheckoutScreen = () => {
 				return;
 			}
 			try {
-				const response = await authFetch(`${BACKEND_URL}${getCheckoutCartUrl(userId)}`, {
+				const response = await authFetch(`${BACKEND_URL}${getCheckoutCartUrl(userId, doctorId)}`, {
 					method: 'GET',
 					headers: { 'Content-Type': 'application/json' }
 				});
@@ -125,7 +130,14 @@ const CheckoutScreen = () => {
 				if (!response.ok) {
 					throw new Error(data.message || 'Failed to load cart');
 				}
-				setCartItems(getDefaultCartItems(data));
+				setCartItems(getCheckoutCartItems(data, doctorId));
+				const matchedDoctorCart = getDoctorCart(data, doctorId);
+				if (matchedDoctorCart?.doctorId) {
+					const docName = `Dr. ${matchedDoctorCart.doctorId.firstName || ''} ${matchedDoctorCart.doctorId.lastName || ''}`.trim();
+					setDoctorCartName(docName);
+				} else {
+					setDoctorCartName('');
+				}
 			} catch (err) {
 				console.error('Error fetching cart:', err);
 				setError('Could not load your cart. Please go back and try again.');
@@ -143,7 +155,7 @@ const CheckoutScreen = () => {
 
 		checkNotificationsAPI();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [userId]);
+	}, [userId, doctorId]);
 
 	// Save address when it changes
 	useEffect(() => {
@@ -352,6 +364,7 @@ const CheckoutScreen = () => {
 		shippingAddress: address,
 		paymentMethod,
 		shippingCharge,
+		...(doctorId ? { doctorCartId: doctorId } : {}),
 		...(prescriptionNeeded ? { prescriptionUrls } : {}),
 		...extra
 	});
@@ -390,6 +403,17 @@ const CheckoutScreen = () => {
 				throw new Error('Cashfree SDK is loading. Please try again in a moment.');
 			}
 
+			const orderPayload = buildOrderPayload();
+			try {
+				sessionStorage.setItem('jh_pending_cashfree_order', JSON.stringify({
+					type: 'medicine_order',
+					cashfreeOrderId: cfOrder.order_id,
+					orderPayload
+				}));
+			} catch {
+				// Ignore storage quota issues
+			}
+
 			const cashfree = window.Cashfree({ mode: CASHFREE_ENV });
 			const checkoutOptions = {
 				paymentSessionId: cfOrder.payment_session_id,
@@ -397,7 +421,12 @@ const CheckoutScreen = () => {
 			};
 
 			const result = await cashfree.checkout(checkoutOptions);
-			if (result.error) {
+			if (result?.redirect) {
+				// Browser is redirecting to /order-success return_url
+				return;
+			}
+			if (result?.error) {
+				try { sessionStorage.removeItem('jh_pending_cashfree_order'); } catch {}
 				console.error("Cashfree checkout error:", result.error);
 				setError(result.error.message || "Payment was not completed.");
 				setLoading(false);
@@ -406,10 +435,13 @@ const CheckoutScreen = () => {
 
 			// When modal completes successfully or redirects, finalize the order
 			try {
-				const order = await submitOrder(buildOrderPayload({
+				const order = await submitOrder({
+					...orderPayload,
 					cashfreeOrderId: cfOrder.order_id,
 					cashfreePaymentId: cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : cfOrder.order_id
-				}));
+				});
+				try { sessionStorage.removeItem('jh_pending_cashfree_order'); } catch {}
+				cartContext?.fetchCartCount?.();
 				setOrderId(order._id);
 				setCurrentStepIndex(steps.length - 1);
 			} catch (err) {
@@ -437,6 +469,7 @@ const CheckoutScreen = () => {
 
 		try {
 			const order = await submitOrder(buildOrderPayload());
+			cartContext?.fetchCartCount?.();
 			setOrderId(order._id);
 			setCurrentStepIndex(steps.length - 1);
 		} catch (err) {
@@ -463,9 +496,18 @@ const CheckoutScreen = () => {
 			<div className="flex min-h-screen items-center justify-center bg-background px-4">
 				<EmptyState
 					icon={ShoppingCart}
-					title="Your cart is empty"
-					description="Add some medicines to your cart before checking out."
-					action={<Button onClick={() => navigate('/medicines')}>Browse Medicines</Button>}
+					title={doctorId ? 'Prescribed cart is empty' : 'Your cart is empty'}
+					description={doctorId ? 'This doctor-prescribed cart has no remaining items.' : 'Add some medicines to your cart before checking out.'}
+					action={
+						<div className="flex flex-wrap justify-center gap-3">
+							{doctorId && (
+								<Button variant="outline" onClick={() => navigate('/cart')}>
+									Back to Cart
+								</Button>
+							)}
+							<Button onClick={() => navigate('/medicines')}>Browse Medicines</Button>
+						</div>
+					}
 				/>
 			</div>
 		);
@@ -476,9 +518,17 @@ const CheckoutScreen = () => {
 			case 'summary':
 				return (
 					<div>
-						<h2 className="font-display mb-5 border-b border-border pb-3 text-xl font-semibold text-foreground">
-							Order Summary
-						</h2>
+						<div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+							<h2 className="font-display text-xl font-semibold text-foreground">
+								Order Summary
+							</h2>
+							{doctorId && (
+								<Badge variant="secondary" className="gap-1.5">
+									<Stethoscope className="size-3.5" />
+									{doctorCartName ? `Prescribed by ${doctorCartName}` : 'Doctor Prescribed Cart'}
+								</Badge>
+							)}
+						</div>
 						<div className="mb-5 flex flex-col gap-4">
 							{cartItems.map((item) => (
 								<div key={item._id} className="flex gap-4 border-b border-border pb-4 last:border-b-0 last:pb-0">
@@ -886,9 +936,21 @@ const CheckoutScreen = () => {
 									</div>
 								))}
 							</div>
-							<div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-								<span className="font-semibold text-foreground">Total</span>
-								<span className="text-lg font-semibold text-foreground">₹{totalPrice.toFixed(2)}</span>
+							<div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+								<div className="flex items-center justify-between text-sm text-muted-foreground">
+									<span>Subtotal</span>
+									<span>₹{totalPrice.toFixed(2)}</span>
+								</div>
+								{shippingCharge > 0 && (
+									<div className="flex items-center justify-between text-sm text-muted-foreground">
+										<span>Shipping</span>
+										<span>₹{shippingCharge.toFixed(2)}</span>
+									</div>
+								)}
+								<div className="mt-1 flex items-center justify-between border-t border-border/60 pt-2">
+									<span className="font-semibold text-foreground">Total</span>
+									<span className="text-lg font-semibold text-foreground">₹{grandTotal.toFixed(2)}</span>
+								</div>
 							</div>
 						</Card>
 					)}

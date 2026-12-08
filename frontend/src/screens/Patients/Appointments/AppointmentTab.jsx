@@ -285,7 +285,9 @@ const AppointmentTab = ({
 				headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
 				body: JSON.stringify({
 					amount: fee,
-					customerName: appointment.patientName || undefined
+					customerName: appointment.patientName || undefined,
+					bookingId: appointment._id,
+					purpose: "diet_plan"
 				}),
 			});
 			const cfOrder = await orderRes.json();
@@ -297,6 +299,14 @@ const AppointmentTab = ({
 				throw new Error("Cashfree SDK is loading. Please try again in a moment.");
 			}
 
+			try {
+				sessionStorage.setItem("jh_pending_cashfree_order", JSON.stringify({
+					type: "diet_plan",
+					bookingId: appointment._id,
+					cashfreeOrderId: cfOrder.order_id
+				}));
+			} catch {}
+
 			const cashfree = window.Cashfree({ mode: CASHFREE_ENV });
 			const checkoutOptions = {
 				paymentSessionId: cfOrder.payment_session_id,
@@ -304,7 +314,11 @@ const AppointmentTab = ({
 			};
 
 			const result = await cashfree.checkout(checkoutOptions);
-			if (result.error) {
+			if (result?.redirect) {
+				return;
+			}
+			if (result?.error) {
+				try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 				console.error("Cashfree checkout error:", result.error);
 				alert(result.error.message || "Payment was not completed.");
 				setPayingViaCashfree(false);
@@ -323,6 +337,7 @@ const AppointmentTab = ({
 				const submitData = await submitRes.json();
 				if (!submitRes.ok) throw new Error(submitData.error || "Failed to confirm request");
 
+				try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 				setDietModalAppointment(null);
 				setShowManualUpi(false);
 				setScreenshotFiles([]);
@@ -336,6 +351,7 @@ const AppointmentTab = ({
 			}
 		} catch (err) {
 			console.error("Payment error:", err);
+			alert(err.message || "Could not start online payment. You can use manual UPI transfer instead.");
 			setShowManualUpi(true);
 			setPayingViaCashfree(false);
 		}
@@ -743,9 +759,9 @@ const AppointmentTab = ({
 			) : null}
 
 			<Dialog
-				open={Boolean(dietModalAppointment)}
+				open={Boolean(dietModalAppointment) && !payingViaCashfree}
 				onOpenChange={(open) => {
-					if (!open) {
+					if (!open && !payingViaCashfree) {
 						setDietModalAppointment(null);
 						setShowManualUpi(false);
 						setScreenshotFiles([]);

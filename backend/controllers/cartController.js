@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Cart = require("../models/Cart");
 const Medicine = require("../models/Medicine");
 
@@ -19,6 +20,7 @@ const recalcTotal = (cart) => {
 exports.getCartByPatientID = async (req, res) => {
     const { patientId } = req.params;
     const defaultOnly = req.query.scope === 'default';
+    const doctorIdParam = req.query.doctorId;
 
     try {
         if (!patientId) {
@@ -26,6 +28,21 @@ exports.getCartByPatientID = async (req, res) => {
         }
         if (req.user._id.toString() !== patientId) {
             return res.status(403).json({ message: "Not authorized" });
+        }
+
+        if (doctorIdParam) {
+            if (!mongoose.Types.ObjectId.isValid(doctorIdParam)) {
+                return res.status(400).json({ message: "Invalid Doctor ID" });
+            }
+            const doctorCart = await Cart.findOne({ patientId, doctorId: doctorIdParam })
+                .populate(CART_ITEM_POPULATE)
+                .populate({ path: 'doctorId', select: 'firstName lastName' })
+                .lean();
+
+            return res.status(200).json({
+                defaultCart: null,
+                doctorCarts: doctorCart ? [doctorCart] : []
+            });
         }
 
         const defaultCartQuery = Cart.findOne({ patientId, doctorId: null })

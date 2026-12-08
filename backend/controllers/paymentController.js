@@ -1,6 +1,10 @@
 const cashfreeService = require("../services/cashfreeService");
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Booking = require("../models/Booking");
+const Doctor = require("../models/Doctor");
+const { computeBookingPayoutHold } = require("./bookingController");
+const notificationController = require("./notificationController");
 
 /**
  * Create a payment order via Cashfree PG
@@ -8,9 +12,30 @@ const Booking = require("../models/Booking");
  */
 exports.createOrder = async (req, res) => {
     try {
-        const { amount, orderId, customerName, customerEmail, customerPhone } = req.body;
+        const { amount, orderId, customerName, customerEmail, customerPhone, bookingId, purpose } = req.body;
         if (amount === undefined || amount === null || isNaN(amount) || Number(amount) <= 0) {
             return res.status(400).json({ error: "Valid positive amount is required" });
+        }
+
+        let linkedBooking = null;
+        let resolvedAmount = Number(amount);
+        if (bookingId) {
+            if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+                return res.status(400).json({ error: "Invalid booking ID" });
+            }
+            linkedBooking = await Booking.findById(bookingId);
+            if (!linkedBooking) {
+                return res.status(404).json({ error: "Booking not found" });
+            }
+            if (linkedBooking.patientId.toString() !== req.user._id.toString() && req.user.role !== "admin") {
+                return res.status(403).json({ error: "Not authorized for this booking" });
+            }
+            if (purpose === "diet_plan") {
+                const doctor = await Doctor.findById(linkedBooking.doctorId);
+                resolvedAmount = doctor?.dietPlanFee !== undefined ? Number(doctor.dietPlanFee) : 299;
+            } else if (Number(linkedBooking.amountPaid) > 0) {
+                resolvedAmount = Number(linkedBooking.amountPaid);
+            }
         }
 
         const uniqueOrderId = orderId || `order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -22,11 +47,33 @@ exports.createOrder = async (req, res) => {
             phone: customerPhone || req.user?.phone || '9999999999'
         };
 
+        const orderTags = {};
+        if (linkedBooking) {
+            orderTags.bookingId = linkedBooking._id.toString();
+            orderTags.purpose = purpose || "consultation";
+        }
+
         const cfOrder = await cashfreeService.createPgOrder({
             orderId: uniqueOrderId,
-            orderAmount: Number(amount),
-            customer
+            orderAmount: resolvedAmount,
+            customer,
+            ...(Object.keys(orderTags).length > 0 ? { orderTags } : {})
         });
+
+        if (linkedBooking) {
+            linkedBooking.paymentDetails = linkedBooking.paymentDetails || {};
+            if (purpose === "diet_plan") {
+                linkedBooking.paymentDetails.dietPlanCashfreeOrderId = cfOrder.order_id;
+            } else {
+                linkedBooking.paymentDetails.cashfreeOrderId = cfOrder.order_id;
+                linkedBooking.paymentDetails.cashfreePaymentSessionId = cfOrder.payment_session_id;
+                linkedBooking.paymentDetails.amount = resolvedAmount;
+                if (!linkedBooking.paymentDetails.status) {
+                    linkedBooking.paymentDetails.status = "created";
+                }
+            }
+            await linkedBooking.save();
+        }
 
         res.status(200).json({
             id: cfOrder.order_id,
@@ -115,16 +162,83 @@ exports.handleCashfreeWebhook = async (req, res) => {
                     console.log(`[Cashfree Webhook] Marked Order ${existingOrder._id} as paid`);
                 }
 
-                // Check if it's a consultation booking
-                const existingBooking = await Booking.findOne({
-                    $or: [{ "paymentDetails.cashfreeOrderId": orderId }, { _id: orderId }]
-                });
-                if (existingBooking && existingBooking.paymentStatus !== "Completed") {
-                    existingBooking.paymentStatus = "Completed";
-                    existingBooking.paymentConfirmedAt = new Date();
-                    existingBooking.requestAccept = "accepted";
-                    await existingBooking.save();
-                    console.log(`[Cashfree Webhook] Marked Booking ${existingBooking._id} as Completed`);
+                // Check if it's a consultation booking or diet plan add-on
+                const taggedBookingId = orderData?.order_tags?.bookingId;
+                const purpose = orderData?.order_tags?.purpose;
+                const bookingQuery = [
+                    { "paymentDetails.cashfreeOrderId": orderId },
+                    { "paymentDetails.dietPlanCashfreeOrderId": orderId },
+                    { _id: orderId }
+                ];
+                if (taggedBookingId && mongoose.Types.ObjectId.isValid(taggedBookingId)) {
+                    bookingQuery.push({ _id: taggedBookingId });
+                }
+
+                const existingBooking = await Booking.findOne({ $or: bookingQuery });
+                if (existingBooking) {
+                    const cfPaymentId = payload.data?.payment?.cf_payment_id
+                        ? String(payload.data.payment.cf_payment_id)
+                        : (orderData?.cf_order_id ? String(orderData.cf_order_id) : orderId);
+                    const paidAmount = Number(orderData?.order_amount);
+
+                    if (purpose === "diet_plan" || existingBooking.paymentDetails?.dietPlanCashfreeOrderId === orderId) {
+                        if (!existingBooking.dietPlanRequested || existingBooking.dietPlanStatus === "none") {
+                            const doctor = await Doctor.findById(existingBooking.doctorId);
+                            const fee = doctor?.dietPlanFee !== undefined ? Number(doctor.dietPlanFee) : 299;
+                            if (!Number.isFinite(paidAmount) || Math.round(paidAmount * 100) === Math.round(fee * 100)) {
+                                existingBooking.dietPlanRequested = true;
+                                existingBooking.dietPlanFee = fee;
+                                existingBooking.dietPlanStatus = "pending";
+                                existingBooking.amountPaid = (existingBooking.amountPaid || 0) + fee;
+                                existingBooking.paymentDetails = existingBooking.paymentDetails || {};
+                                existingBooking.paymentDetails.dietPlanCashfreeOrderId = orderId;
+                                existingBooking.paymentDetails.dietPlanCashfreePaymentId = cfPaymentId;
+                                const hold = await computeBookingPayoutHold(existingBooking);
+                                if (hold?.payoutHoldUntil) {
+                                    const currentHold = existingBooking.payoutHoldUntil ? new Date(existingBooking.payoutHoldUntil) : new Date(0);
+                                    const nextHold = new Date(hold.payoutHoldUntil);
+                                    existingBooking.payoutHoldUntil = nextHold > currentHold ? nextHold : currentHold;
+                                }
+                                if (!existingBooking.payoutStatus || existingBooking.payoutStatus === "released" || existingBooking.payoutStatus === "not_applicable") {
+                                    existingBooking.payoutStatus = "held";
+                                }
+                                await existingBooking.save();
+                                console.log(`[Cashfree Webhook] Activated diet plan for Booking ${existingBooking._id}`);
+                            }
+                        }
+                    } else if (existingBooking.paymentStatus !== "Completed") {
+                        const expectedPaise = Math.round(Number(existingBooking.amountPaid || 0) * 100);
+                        if (!Number.isFinite(paidAmount) || Math.round(paidAmount * 100) === expectedPaise) {
+                            existingBooking.paymentDetails = {
+                                ...(existingBooking.paymentDetails || {}),
+                                cashfreeOrderId: orderId,
+                                cashfreePaymentId: cfPaymentId,
+                                amount: existingBooking.amountPaid,
+                                currency: "INR",
+                                status: "paid"
+                            };
+                            existingBooking.paymentStatus = "Completed";
+                            existingBooking.paymentConfirmedAt = new Date();
+                            existingBooking.requestAccept = "accepted";
+                            const payoutHold = await computeBookingPayoutHold(existingBooking);
+                            if (payoutHold) Object.assign(existingBooking, payoutHold);
+                            await existingBooking.save();
+
+                            try {
+                                const dateStr = new Date(existingBooking.dateOfAppointment).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                                await notificationController.createNotification(
+                                    existingBooking.doctorId,
+                                    "doctor",
+                                    existingBooking._id.toString(),
+                                    `Payment confirmed for consultation with ${existingBooking.patientName || "a patient"} scheduled for ${dateStr}.`,
+                                    "appointment"
+                                );
+                            } catch (notifyErr) {
+                                console.error("Webhook notification failed:", notifyErr.message);
+                            }
+                            console.log(`[Cashfree Webhook] Marked Booking ${existingBooking._id} as Completed`);
+                        }
+                    }
                 }
             }
         }

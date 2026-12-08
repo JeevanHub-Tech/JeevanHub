@@ -3,6 +3,7 @@ import { MessageSquareText, Star, Package } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 import { authFetch } from "../../../utils/authFetch";
 import { BACKEND_URL } from "../../../config";
@@ -45,7 +46,7 @@ const fetchFeedbackByRetailerId = async (retailerId, setFeedback, setLoading, se
 };
 
 const RetailerFeedbackTab = ({ retailerId }) => {
-	const [, setLoading] = useState(false);
+	const [loading, setLoading] = useState(Boolean(retailerId));
 	const [error, setError] = useState(null);
 	const [feedback, setFeedback] = useState([]);
 
@@ -54,6 +55,15 @@ const RetailerFeedbackTab = ({ retailerId }) => {
 			fetchFeedbackByRetailerId(retailerId, setFeedback, setLoading, setError);
 		}
 	}, [retailerId]);
+
+	if (loading) {
+		return (
+			<div className="flex flex-col gap-3">
+				<Skeleton className="h-24 w-full" />
+				<Skeleton className="h-24 w-full" />
+			</div>
+		);
+	}
 
 	if (error) {
 		return (
@@ -95,7 +105,7 @@ const RetailerFeedbackTab = ({ retailerId }) => {
 						className="flex items-start gap-4 rounded-lg border border-border p-4 transition-transform hover:-translate-y-1 hover:shadow-md"
 					>
 						<Avatar className="size-11 shrink-0">
-							<AvatarFallback className="uppercase">{fb.customerName.charAt(0)}</AvatarFallback>
+							<AvatarFallback className="uppercase">{(fb.customerName || "?").charAt(0)}</AvatarFallback>
 						</Avatar>
 						<div className="min-w-0 flex-1">
 							<div className="mb-1 flex flex-wrap items-center justify-between gap-2">

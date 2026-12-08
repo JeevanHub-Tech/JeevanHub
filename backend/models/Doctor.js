@@ -93,6 +93,7 @@ const doctorSchema = new mongoose.Schema({
         default: null
     },
     bankDetails: {
+        preferredMode: { type: String, enum: ['bank_account', 'upi', null], default: null },
         accountHolderName: { type: String, default: null },
         accountNumber: { type: String, default: null },
         ifscCode: { type: String, default: null },

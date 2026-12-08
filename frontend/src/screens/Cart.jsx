@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, ShoppingBag, AlertCircle, Minus, Plus, Trash2, Stethoscope, ArrowRightLeft, Lock, ChevronDown } from "lucide-react";
+import { Loader2, ShoppingBag, AlertCircle, Minus, Plus, Trash2, Stethoscope, ArrowRightLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -242,6 +242,11 @@ const CartScreen = () => {
 		navigate('/checkout');
 	};
 
+	const handleCheckoutDoctorCart = (doctorId) => {
+		if (!doctorId) return;
+		navigate(`/checkout?doctorId=${encodeURIComponent(doctorId)}`);
+	};
+
 	// --- Doctor-cart handlers (RUD only — no add-item action exists here) ---
 
 	const updateDoctorCartLocal = (doctorId, patch) => {
@@ -461,7 +466,7 @@ const CartScreen = () => {
 							Prescribed by Your Doctors
 						</h2>
 						<p className="mb-5 text-sm text-muted-foreground">
-							Kept separate from your own cart, most recent first. Move a doctor&rsquo;s items into your cart to check out, or remove them.
+							Kept separate from your own cart, most recent first. Check out a doctor&rsquo;s prescribed cart directly, move items into your cart, or remove them.
 						</p>
 
 						{doctorCarts.map((dc) => {
@@ -539,13 +544,12 @@ const CartScreen = () => {
 												</Button>
 												<Button
 													type="button"
-													variant="outline"
-													disabled
-													title="Checking out a doctor's cart directly is coming soon — move it to your cart to check out for now."
+													disabled={!doctorId || dc.items.length === 0}
+													onClick={() => handleCheckoutDoctorCart(doctorId)}
 													className="ml-auto max-[640px]:ml-0"
 												>
-													<Lock size={15} />
 													Checkout This Cart
+													<ArrowRight size={15} />
 												</Button>
 											</div>
 										</div>

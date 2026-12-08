@@ -44,6 +44,18 @@ exports.settlePayouts = async (req, res) => {
 		// --- 1. Settle Doctor Consultation Bookings ---
 		const dueBookings = await Booking.find({ payoutStatus: "held", payoutHoldUntil: { $lte: now } });
 		for (const booking of dueBookings) {
+			const hasConsultationGatewayOrder = booking.paymentStatus === "Completed" && Boolean(booking.paymentDetails?.cashfreeOrderId);
+			const hasDietPlanGatewayOrder = Boolean(booking.paymentDetails?.dietPlanCashfreeOrderId);
+			const isGatewayPaid = hasConsultationGatewayOrder || hasDietPlanGatewayOrder;
+			if (!isGatewayPaid) {
+				// Direct UPI screenshot payments were sent directly to the doctor's UPI ID, not collected by Cashfree PG.
+				// Never disburse a second time from JeevanHub's Cashfree Payouts balance; mark released once hold passes.
+				booking.payoutStatus = "released";
+				result.bookingsReleased += 1;
+				await booking.save();
+				continue;
+			}
+
 			if (!booking.doctorJoinedAt) {
 				booking.payoutStatus = "disputed";
 				booking.dispute = {
@@ -72,7 +84,9 @@ exports.settlePayouts = async (req, res) => {
 				? (parseFloat(process.env.DOCTOR_COMMISSION_PERCENT) / 100)
 				: 0.12;
 
-			const totalPaid = Number(booking.amountPaid) || 0;
+			const totalPaid = hasConsultationGatewayOrder
+				? (Number(booking.amountPaid) || 0)
+				: (Number(booking.dietPlanFee) || 0);
 			const commissionAmount = Math.round(totalPaid * DOCTOR_COMMISSION_RATE * 100) / 100;
 			const netPayout = Math.max(0, Math.round((totalPaid - commissionAmount) * 100) / 100);
 
@@ -80,22 +94,30 @@ exports.settlePayouts = async (req, res) => {
 			booking.paymentDetails.payoutAmount = netPayout;
 			booking.paymentDetails.commissionAmount = commissionAmount;
 
-			// Locate Doctor payout destination (UPI ID or Bank Details)
+			// Locate Doctor payout destination (respect explicit preferredMode when both bankDetails and upiId exist)
 			const doctor = await Doctor.findById(booking.doctorId);
-			const doctorPayoutMethod = (doctor?.bankDetails?.isSubmitted && (doctor.bankDetails.accountNumber || doctor.bankDetails.upiId))
-				? {
-					type: doctor.bankDetails.upiId ? 'upi' : 'bank_account',
+			let doctorPayoutMethod = null;
+			if (doctor?.bankDetails?.isSubmitted && (doctor.bankDetails.accountNumber || doctor.bankDetails.upiId)) {
+				const preferBank = doctor.bankDetails.preferredMode === "bank_account"
+					? Boolean(doctor.bankDetails.accountNumber)
+					: (doctor.bankDetails.preferredMode === "upi"
+						? !doctor.bankDetails.upiId && Boolean(doctor.bankDetails.accountNumber)
+						: Boolean(doctor.bankDetails.accountNumber && !doctor.bankDetails.upiId));
+				doctorPayoutMethod = {
+					type: preferBank ? "bank_account" : "upi",
 					accountHolderName: doctor.bankDetails.accountHolderName || `${doctor.firstName} ${doctor.lastName}`,
 					accountNumber: doctor.bankDetails.accountNumber,
 					ifscCode: doctor.bankDetails.ifscCode,
 					bankName: doctor.bankDetails.bankName,
 					upiId: doctor.bankDetails.upiId
-				}
-				: (doctor?.upiId ? {
-					type: 'upi',
+				};
+			} else if (doctor?.upiId) {
+				doctorPayoutMethod = {
+					type: "upi",
 					upiId: doctor.upiId,
 					accountHolderName: `${doctor.firstName} ${doctor.lastName}`
-				} : null);
+				};
+			}
 
 			if (doctorPayoutMethod && doctor && netPayout > 0) {
 				try {
@@ -118,13 +140,17 @@ exports.settlePayouts = async (req, res) => {
 						? `UPI ID (${doctorPayoutMethod.upiId})`
 						: `Bank Account (ending in ${doctorPayoutMethod.accountNumber ? doctorPayoutMethod.accountNumber.slice(-4) : 'XXXX'})`;
 
-					await createNotification(
-						doctor._id,
-						"doctor",
-						booking._id,
-						`Payout of ₹${netPayout.toFixed(2)} (Fee: ₹${totalPaid.toFixed(2)} - 12% commission: ₹${commissionAmount.toFixed(2)}) for Appointment #${booking._id.toString().slice(-6)} has been disbursed to your ${destination}. Ref: ${payoutRes.cfTransferId || payoutRes.transferId}`,
-						"booking"
-					);
+					try {
+						await createNotification(
+							doctor._id,
+							"doctor",
+							booking._id,
+							`Payout of ₹${netPayout.toFixed(2)} (Fee: ₹${totalPaid.toFixed(2)} - 12% commission: ₹${commissionAmount.toFixed(2)}) for Appointment #${booking._id.toString().slice(-6)} has been disbursed to your ${destination}. Ref: ${payoutRes.cfTransferId || payoutRes.transferId}`,
+							"payment"
+						);
+					} catch (notifyErr) {
+						console.error(`Failed to notify doctor ${doctor._id} for disbursed booking ${booking._id}:`, notifyErr.message);
+					}
 				} catch (transferErr) {
 					console.error(`Failed to disburse payout for booking ${booking._id}, doctor ${booking.doctorId}:`, transferErr.message);
 					booking.payoutStatus = "failed";
@@ -140,8 +166,12 @@ exports.settlePayouts = async (req, res) => {
 			await booking.save();
 		}
 
-		// --- 2. Settle Legacy Single-Retailer Orders (if any) ---
-		const dueOrders = await Order.find({ payoutStatus: "held", payoutHoldUntil: { $lte: now } });
+		// --- 2. Settle Legacy Single-Retailer Orders (only orders without per-shipment payout tracking) ---
+		const dueOrders = await Order.find({
+			payoutStatus: "held",
+			payoutHoldUntil: { $lte: now },
+			"shipments.0": { $exists: false }
+		});
 		for (const order of dueOrders) {
 			order.payoutStatus = "released";
 			result.ordersReleased += 1;
@@ -152,6 +182,7 @@ exports.settlePayouts = async (req, res) => {
 		const dueShipmentOrders = await Order.find({
 			paymentMethod: "onlinePayment",
 			paymentStatus: "paid",
+			payoutStatus: { $ne: "disputed" },
 			"shipments.payout.status": "held",
 			"shipments.payout.holdUntil": { $lte: now }
 		}).populate("items.medicineId");
@@ -231,13 +262,17 @@ exports.settlePayouts = async (req, res) => {
 								? ` (Items: ₹${itemsSubtotal.toFixed(2)} - 2% fee: ₹${commissionAmount.toFixed(2)} + Shipping: ₹${shippingAmount.toFixed(2)})`
 								: '';
 
-							await createNotification(
-								retailerId,
-								"retailer",
-								order._id,
-								`Payout of ₹${payoutAmount.toFixed(2)}${breakdownText} for Order #${order._id.toString().slice(-6)} has been disbursed to your ${destination}. Ref: ${payoutRes.cfTransferId || payoutRes.transferId}`,
-								"order"
-							);
+							try {
+								await createNotification(
+									retailerId,
+									"retailer",
+									order._id,
+									`Payout of ₹${payoutAmount.toFixed(2)}${breakdownText} for Order #${order._id.toString().slice(-6)} has been disbursed to your ${destination}. Ref: ${payoutRes.cfTransferId || payoutRes.transferId}`,
+									"payment"
+								);
+							} catch (notifyErr) {
+								console.error(`Failed to notify retailer ${retailerId} for disbursed order ${order._id}:`, notifyErr.message);
+							}
 						} catch (transferErr) {
 							console.error(`Failed to disburse payout for order ${order._id}, retailer ${retailerId}:`, transferErr.message);
 							shipment.payout.status = "failed";
@@ -255,6 +290,11 @@ exports.settlePayouts = async (req, res) => {
 				}
 			}
 			if (orderModified) {
+				const anyHeld = (order.shipments || []).some(s => s.payout?.status === "held");
+				const anyDisputed = (order.shipments || []).some(s => s.payout?.status === "disputed");
+				if (!anyHeld && !anyDisputed && order.payoutStatus === "held") {
+					order.payoutStatus = "released";
+				}
 				await order.save();
 			}
 		}

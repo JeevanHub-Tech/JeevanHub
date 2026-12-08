@@ -14,7 +14,11 @@ const cashfreeService = require('../services/cashfreeService');
 const notificationController = require('./notificationController');
 const delhiveryService = require('../services/delhiveryService');
 const { applyTrackingToOrder, recomputeOrderStatus } = require('../services/shipmentSync');
-const { startPayoutHoldIfDelivered } = require('../utils/payoutHold');
+const {
+    startPayoutHoldIfDelivered,
+    startShipmentPayoutHoldIfDelivered,
+    ensureDeliveredShipmentsPayoutHold
+} = require('../utils/payoutHold');
 
 
 exports.updateOrderReview = async (req, res) => {
@@ -86,9 +90,12 @@ exports.createOrder = async (req, res) => {
             prescriptionUrls,
             cashfreeOrderId,
             cashfreePaymentId,
-            razorpayOrderId,
-            razorpayPaymentId
+            doctorCartId
         } = req.body;
+
+        if (doctorCartId && !mongoose.Types.ObjectId.isValid(doctorCartId)) {
+            return res.status(400).json({ message: "Invalid doctor cart ID" });
+        }
 
         // Accept either the legacy single prescriptionUrl or the new prescriptionUrls
         // array (multi-file checkout upload), normalized to an array either way.
@@ -101,6 +108,11 @@ exports.createOrder = async (req, res) => {
         }
         if (!['cashOnDelivery', 'onlinePayment'].includes(paymentMethod)) {
             return res.status(400).json({ message: "Invalid payment method" });
+        }
+
+        const parsedShippingCharge = shippingCharge !== undefined && shippingCharge !== null ? Number(shippingCharge) : 0;
+        if (!Number.isFinite(parsedShippingCharge) || parsedShippingCharge < 0) {
+            return res.status(400).json({ message: "Invalid shipping charge" });
         }
 
         // Price, stock and prescription requirements are derived from the DB record,
@@ -116,11 +128,15 @@ exports.createOrder = async (req, res) => {
             if (!medicine) {
                 throw Object.assign(new Error(`Medicine ${item.medicineId} not found`), { status: 400 });
             }
+            const qty = Number(item.quantity);
+            if (!Number.isInteger(qty) || qty <= 0) {
+                throw Object.assign(new Error(`Invalid quantity for medicine ${medicine.name}`), { status: 400 });
+            }
             return {
                 medicineId: medicine._id,
-                quantity: item.quantity,
-                subTotal: medicine.price * item.quantity,
-                _retailerId: medicine.retailerId._id
+                quantity: qty,
+                subTotal: medicine.price * qty,
+                _retailerId: medicine.retailerId?._id || medicine.retailerId
             };
         });
 
@@ -146,7 +162,7 @@ exports.createOrder = async (req, res) => {
                 subTotal: item.subTotal
             })),
             totalPrice,
-            shippingCharge: Number(shippingCharge) || 0,
+            shippingCharge: parsedShippingCharge,
             buyer: formattedBuyer,
             shippingAddress,
             paymentMethod,
@@ -160,18 +176,23 @@ exports.createOrder = async (req, res) => {
         }
 
         if (paymentMethod === 'onlinePayment') {
-            const orderIdToVerify = cashfreeOrderId || razorpayOrderId;
-            if (!orderIdToVerify) {
-                return res.status(400).json({ message: "Missing payment verification details" });
+            if (!cashfreeOrderId) {
+                return res.status(400).json({ message: "Missing Cashfree payment verification details" });
+            }
+
+            const existingPaidOrder = await Order.findOne({ cashfreeOrderId: String(cashfreeOrderId) }).select('_id');
+            if (existingPaidOrder) {
+                return res.status(409).json({ message: "This payment order has already been used for another order" });
             }
             
-            const cfOrder = await cashfreeService.getOrderStatus(orderIdToVerify);
+            const cfOrder = await cashfreeService.getOrderStatus(cashfreeOrderId);
             if (cfOrder.order_status !== 'PAID') {
                 return res.status(400).json({ message: `Payment not completed. Status: ${cfOrder.order_status}` });
             }
             
-            const expectedAmount = Math.round((totalPrice + (Number(shippingCharge) || 0)) * 100) / 100;
-            if (Math.round(Number(cfOrder.order_amount)) !== Math.round(expectedAmount)) {
+            const expectedPaise = Math.round((totalPrice + parsedShippingCharge) * 100);
+            const paidPaise = Math.round(Number(cfOrder.order_amount) * 100);
+            if (!Number.isFinite(paidPaise) || paidPaise !== expectedPaise) {
                 return res.status(400).json({ message: "Paid amount does not match order total" });
             }
 
@@ -201,14 +222,18 @@ exports.createOrder = async (req, res) => {
             }
 
             await newOrder.save({ session });
-            // Clear the cart
-            await Cart.findOneAndDelete({ patientId: req.user._id }, { session });
+            // Clear only the cart that was checked out (either the specific doctor cart or the default cart)
+            const cartFilter = doctorCartId
+                ? { patientId: req.user._id, doctorId: doctorCartId }
+                : { patientId: req.user._id, doctorId: null };
+            await Cart.findOneAndDelete(cartFilter, { session });
 
             await session.commitTransaction();
             session.endSession();
         } catch (error) {
             await session.abortTransaction();
             session.endSession();
+            throw error;
         }
 
         // C4-8: Generate notification securely from the backend
@@ -222,7 +247,7 @@ exports.createOrder = async (req, res) => {
         );
 
         // Notify if multiple retailers
-        const retailerIds = [...new Set(formattedItems.map(item => item.retailerId))].filter(Boolean);
+        const retailerIds = [...new Set(formattedItems.map(item => String(item._retailerId)))].filter(Boolean);
         if (retailerIds.length > 1) {
             const multiRetailerMsg = `Your order #${newOrder._id} contains items from ${retailerIds.length} different retailers.`;
             await notificationController.createNotification(
@@ -271,13 +296,12 @@ exports.uploadPaymentProof = async (req, res) => {
             return res.status(400).json({ message: 'Payment proof image is required' });
         }
 
-        // Update order with payment proof
+        // Record uploaded payment proof without auto-marking paymentStatus as 'paid'
+        // (online orders must be verified via Cashfree PG before qualifying for retailer payout)
         const order = await Order.findByIdAndUpdate(
             orderId,
             {
-                paymentProof: req.file.path,
-                paymentStatus: 'paid',
-                orderStatus: 'processing'
+                paymentProof: req.file.path
             },
             { new: true }
         );
@@ -478,6 +502,7 @@ exports.shipOrder = async (req, res) => {
                 });
                 order.orderStatus = recomputeOrderStatus(order);
                 startPayoutHoldIfDelivered(order, order.orderStatus);
+                startShipmentPayoutHoldIfDelivered(order, currentShipment, 'delivered');
             }
         }
 
@@ -658,6 +683,10 @@ exports.updateOrderStatus = async (req, res) => {
         }
         console.log(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> update order status called");
         const { orderId, status } = req.body;
+        const allowedStatuses = ['pending', 'accepted', 'rejected', 'processing', 'shipped', 'delivered', 'cancelled'];
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({ message: 'Invalid order status' });
+        }
 
         const order = await Order.findById(orderId).populate('items.medicineId');
         if (!order) {
@@ -670,6 +699,9 @@ exports.updateOrderStatus = async (req, res) => {
             // Also update all items to match
             order.items.forEach(item => item.itemStatus = status);
             startPayoutHoldIfDelivered(order, status);
+            if (status === 'delivered') {
+                ensureDeliveredShipmentsPayoutHold(order);
+            }
             await order.save();
             return res.status(200).json(order);
         }
@@ -712,6 +744,9 @@ exports.updateOrderStatus = async (req, res) => {
         }
 
         startPayoutHoldIfDelivered(order, order.orderStatus);
+        if (status === 'delivered') {
+            ensureDeliveredShipmentsPayoutHold(order, req.user._id);
+        }
         await order.save();
 
         res.status(200).json(order);
@@ -747,6 +782,11 @@ exports.raiseOrderDispute = async (req, res) => {
 
         order.payoutStatus = 'disputed';
         order.dispute = { reason: reason.trim(), raisedAt: new Date() };
+        (order.shipments || []).forEach(s => {
+            if (s.payout && s.payout.status === 'held') {
+                s.payout.status = 'disputed';
+            }
+        });
         await order.save();
 
         return res.status(200).json({ message: "Dispute raised. Our team will review this before any payout goes out.", order });
@@ -758,7 +798,7 @@ exports.raiseOrderDispute = async (req, res) => {
 
 // Admin resolves a disputed payout -- either releases it (dispute rejected) or
 // refunds the patient (dispute upheld). Actual money movement (payout to the
-// retailer's bank account, or refund via Razorpay) is a manual step for now;
+// retailer's bank account, or refund via Cashfree PG) is a manual step for now;
 // this just records the decision and unblocks/settles the state.
 exports.resolveOrderDispute = async (req, res) => {
     const { id } = req.params;
@@ -784,6 +824,11 @@ exports.resolveOrderDispute = async (req, res) => {
         order.dispute.resolvedAt = new Date();
         order.dispute.resolution = resolution;
         order.dispute.resolvedBy = req.user._id;
+        (order.shipments || []).forEach(s => {
+            if (s.payout && s.payout.status === 'disputed') {
+                s.payout.status = resolution === 'released' ? 'released' : 'not_applicable';
+            }
+        });
         await order.save();
 
         console.log(`[Admin Order Dispute] Resolution '${resolution}' recorded for Order ${order._id}`);
@@ -1224,7 +1269,7 @@ exports.getAllTransactions = async (req, res) => {
                 id: order._id,
                 type: transactionType,
                 date: new Date(order.createdAt).toLocaleDateString(),
-                amount: order.totalPrice,
+                amount: Math.round(((Number(order.totalPrice) || 0) + (Number(order.shippingCharge) || 0)) * 100) / 100,
                 from: fromName,
                 to: toName,
             };

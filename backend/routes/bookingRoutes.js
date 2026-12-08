@@ -94,7 +94,7 @@ router.get("/reviews/:doctorEmail", async (req, res) => {
 
 router.post("/:id/payment", auth, bookingController.uploadPaymentScreenshot);
 
-// Razorpay verification for a booking's consultation fee (alternative to the
+// Cashfree PG verification for a booking's consultation fee (alternative to the
 // manual UPI-screenshot flow above).
 router.put("/:id/verify-payment", auth, bookingController.verifyBookingPayment);
 

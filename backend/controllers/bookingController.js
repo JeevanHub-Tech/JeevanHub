@@ -115,6 +115,7 @@ const computeBookingPayoutHold = async (booking) => {
 		payoutHoldUntil: new Date(slotEnd.getTime() + graceMs),
 	};
 };
+exports.computeBookingPayoutHold = computeBookingPayoutHold;
 const getJoinWindow = (dateOfAppointment, slotTime) => {
 	if (!slotTime || !slotTime.startTime) return null;
 	const start = buildIstDateTime(dateOfAppointment, slotTime.startTime);
@@ -305,6 +306,7 @@ exports.createBooking = async (req, res) => {
 					baseSlots[idx] = {
                         ...baseSlots[idx],
                         startTime: override.newStartTime || baseSlots[idx].startTime,
+                        fee: override.newFee !== undefined ? override.newFee : baseSlots[idx].fee,
                         maxCapacity: override.newMaxCapacity || baseSlots[idx].maxCapacity,
                         isOverride: true,
                     };
@@ -313,6 +315,7 @@ exports.createBooking = async (req, res) => {
 				baseSlots.push({
 					_id: override._id,
 					startTime: override.newStartTime,
+					fee: override.newFee,
 					maxCapacity: override.newMaxCapacity || 1,
 					isOverride: true
 				});
@@ -320,8 +323,8 @@ exports.createBooking = async (req, res) => {
 		}
 
 		const foundSlot = baseSlots.find(s => s._id.toString() === slotId.toString());
-		if (!foundSlot) {
-			return res.status(400).json({ error: "Invalid or cancelled time slot." });
+		if (!foundSlot || foundSlot.isDisabled) {
+			return res.status(400).json({ error: "Invalid, disabled, or cancelled time slot." });
 		}
 		
 		const slotBookings = activeBookings.filter(b => b.slotId.toString() === slotId.toString());
@@ -329,9 +332,15 @@ exports.createBooking = async (req, res) => {
 			return res.status(400).json({ error: "This time slot is already booked for the selected doctor. Please Choose a different date or time slot." });
 		}
 
-		const resolvedAmountPaid = amountPaid !== undefined ? amountPaid : (doctor.price || 0);
+		const slotFee = foundSlot.fee !== undefined && foundSlot.fee !== null
+			? Number(foundSlot.fee)
+			: Number(doctor.price || 0);
+		const safeSlotFee = Number.isFinite(slotFee) && slotFee >= 0 ? slotFee : 0;
 		const isDietRequested = Boolean(dietPlanRequested);
-		const resolvedDietFee = isDietRequested ? (dietPlanFee !== undefined ? Number(dietPlanFee) : (doctor.dietPlanFee !== undefined ? Number(doctor.dietPlanFee) : 299)) : 0;
+		const resolvedDietFee = isDietRequested
+			? (doctor.dietPlanFee !== undefined && doctor.dietPlanFee !== null ? Number(doctor.dietPlanFee) : 299)
+			: 0;
+		const resolvedAmountPaid = Math.round((safeSlotFee + resolvedDietFee) * 100) / 100;
 
 		// Create a new booking
 		const newBooking = new Booking({
@@ -536,7 +545,7 @@ exports.uploadPaymentScreenshot = (req, res) => {
 				booking.amountPaid = (booking.amountPaid || 0) + fee;
 			}
 
-			// C5-1: Server dictates status, not client. Unlike Razorpay this isn't
+			// C5-1: Server dictates status, not client. Unlike Cashfree PG this isn't
 			// cryptographically verified, so paymentStatus stays Pending -- but the
 			// appointment still confirms by default (no doctor review gate); the
 			// payout-hold/dispute system is the fraud net, not a manual accept step.
@@ -583,17 +592,17 @@ exports.uploadPaymentScreenshot = (req, res) => {
 	});
 };
 
-// Verifies a Razorpay payment for a booking's consultation fee -- same
-// signature + server-fetched-amount pattern as orderController.createOrder,
+// Verifies a Cashfree PG payment for a booking's consultation fee -- same
+// server-fetched-amount pattern as orderController.createOrder,
 // so a tampered request body can't mark an underpaid or fake booking as paid.
 exports.verifyBookingPayment = async (req, res) => {
 	const { id } = req.params;
-	const { cashfreeOrderId, cashfreePaymentId, razorpayOrderId } = req.body;
-	const orderIdToVerify = cashfreeOrderId || razorpayOrderId;
+	const { cashfreeOrderId, cashfreePaymentId } = req.body;
+	const orderIdToVerify = cashfreeOrderId;
 
 	try {
 		if (!orderIdToVerify) {
-			return res.status(400).json({ error: "Missing payment order ID" });
+			return res.status(400).json({ error: "Missing Cashfree payment order ID" });
 		}
 
 		const booking = await Booking.findById(id);
@@ -604,17 +613,38 @@ exports.verifyBookingPayment = async (req, res) => {
 			return res.status(403).json({ error: "Not authorized" });
 		}
 
+		if (booking.paymentStatus === "Completed" && booking.paymentDetails?.cashfreeOrderId === String(orderIdToVerify)) {
+			return res.status(200).json({
+				message: "Payment verified successfully",
+				booking,
+			});
+		}
+
+		const replayBooking = await Booking.findOne({
+			_id: { $ne: booking._id },
+			$or: [
+				{ "paymentDetails.cashfreeOrderId": String(orderIdToVerify) },
+				{ "paymentDetails.dietPlanCashfreeOrderId": String(orderIdToVerify) }
+			]
+		}).select("_id");
+		if (replayBooking) {
+			return res.status(409).json({ error: "This Cashfree payment order has already been used." });
+		}
+
 		// Verify directly with Cashfree PG
 		const cfOrder = await cashfreeService.getOrderStatus(orderIdToVerify);
 		if (cfOrder.order_status !== "PAID") {
 			return res.status(400).json({ error: `Payment not completed. Status: ${cfOrder.order_status}` });
 		}
 
-		if (Math.round(Number(cfOrder.order_amount)) !== Math.round(Number(booking.amountPaid))) {
+		const expectedPaise = Math.round(Number(booking.amountPaid || 0) * 100);
+		const paidPaise = Math.round(Number(cfOrder.order_amount) * 100);
+		if (!Number.isFinite(paidPaise) || paidPaise !== expectedPaise) {
 			return res.status(400).json({ error: "Paid amount does not match consultation fee" });
 		}
 
 		booking.paymentDetails = {
+			...(booking.paymentDetails || {}),
 			cashfreeOrderId: cfOrder.order_id,
 			cashfreePaymentId: cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : (cashfreePaymentId || cfOrder.order_id),
 			amount: booking.amountPaid,
@@ -1122,7 +1152,7 @@ exports.raiseBookingDispute = async (req, res) => {
 
 // Admin resolves a disputed payout -- either releases it (dispute rejected)
 // or refunds the patient (dispute upheld). Actual money movement (payout to
-// the doctor's bank account, or refund via Razorpay) is a manual step for
+// the doctor's bank account, or refund via Cashfree PG) is a manual step for
 // now; this just records the decision and unblocks/settles the state.
 exports.resolveBookingDispute = async (req, res) => {
 	const { id } = req.params;
@@ -1960,19 +1990,45 @@ exports.requestDietPlanPostBooking = async (req, res) => {
 			return res.status(403).json({ error: "Unauthorized access to this booking" });
 		}
 
-		if (booking.dietPlanRequested && booking.dietPlanStatus === "completed") {
-			return res.status(400).json({ error: "Personalized diet plan has already been completed and published" });
+		if (booking.dietPlanRequested && booking.dietPlanStatus !== "none") {
+			return res.status(400).json({ error: "Personalized diet plan has already been requested for this booking" });
 		}
 
 		const doctor = await Doctor.findById(booking.doctorId);
-		const fee = doctor?.dietPlanFee !== undefined ? Number(doctor.dietPlanFee) : 299;
+		const fee = doctor?.dietPlanFee !== undefined && doctor?.dietPlanFee !== null ? Number(doctor.dietPlanFee) : 299;
 
 		const { cashfreeOrderId } = req.body;
-		const orderIdToVerify = cashfreeOrderId;
-		if (orderIdToVerify) {
-			const cfOrder = await cashfreeService.getOrderStatus(orderIdToVerify);
+		if (fee > 0) {
+			if (!cashfreeOrderId) {
+				return res.status(400).json({ error: "Missing Cashfree payment order ID for diet plan fee" });
+			}
+
+			const replayBooking = await Booking.findOne({
+				$or: [
+					{ "paymentDetails.cashfreeOrderId": String(cashfreeOrderId) },
+					{ _id: { $ne: booking._id }, "paymentDetails.dietPlanCashfreeOrderId": String(cashfreeOrderId) }
+				]
+			}).select("_id");
+			if (replayBooking) {
+				return res.status(409).json({ error: "This Cashfree payment order has already been used." });
+			}
+
+			const cfOrder = await cashfreeService.getOrderStatus(cashfreeOrderId);
 			if (cfOrder.order_status !== "PAID") {
 				return res.status(400).json({ error: `Diet plan payment not completed. Status: ${cfOrder.order_status}` });
+			}
+
+			const expectedPaise = Math.round(fee * 100);
+			const paidPaise = Math.round(Number(cfOrder.order_amount) * 100);
+			if (!Number.isFinite(paidPaise) || paidPaise !== expectedPaise) {
+				return res.status(400).json({ error: "Paid amount does not match diet plan fee" });
+			}
+
+			booking.paymentDetails = booking.paymentDetails || {};
+			booking.paymentDetails.dietPlanCashfreeOrderId = cfOrder.order_id;
+			booking.paymentDetails.dietPlanCashfreePaymentId = cfOrder.cf_order_id ? String(cfOrder.cf_order_id) : cfOrder.order_id;
+			if (Number(booking.amountPaid || 0) === 0) {
+				booking.paymentStatus = "Completed";
 			}
 		}
 

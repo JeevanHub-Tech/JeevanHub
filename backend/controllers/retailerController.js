@@ -67,7 +67,9 @@ exports.updateRetailer = async (req, res) => {
             return res.status(403).json({ message: "Not authorized to update this retailer's details" });
         }
 
-        const allowedFields = ['firstName', 'lastName', 'email', 'phone', 'address', 'profileImage'];
+        const allowedFields = req.user.role === 'admin'
+            ? ['firstName', 'lastName', 'BusinessName', 'email', 'phone', 'address', 'zipCode', 'status', 'profileImage']
+            : ['firstName', 'lastName', 'email', 'phone', 'address', 'zipCode', 'profileImage'];
         const updates = {};
 
         Object.keys(req.body).forEach((key) => {

@@ -248,7 +248,9 @@ const OrderHistory = () => {
 													</div>
 													<div>
 														<p className="text-xs text-muted-foreground">{t("orderHistory.total", "Total")}</p>
-														<p className="font-medium text-foreground">₹{(Number(order.totalPrice) || 0).toFixed(2)}</p>
+														<p className="font-medium text-foreground">
+															₹{((Number(order.totalPrice) || 0) + (Number(order.shippingCharge) || 0)).toFixed(2)}
+														</p>
 													</div>
 													<div>
 														<p className="text-xs text-muted-foreground">{t("orderHistory.orderNumber", "Order #")}</p>

@@ -31,7 +31,8 @@ router.get("/", async (req, res) => {
           $or: [
             { 'payoutMethods.0': { $exists: true } },
             { 'bankDetails.isSubmitted': true },
-            { razorpayAccountId: { $exists: true, $ne: null } }
+            { cashfreeVendorId: { $exists: true, $ne: null } },
+            { cashfreeBeneficiaryId: { $exists: true, $ne: null } }
           ]
         }).select('_id');
         const eligibleIds = eligibleRetailers.map(r => r._id);
@@ -64,7 +65,8 @@ router.get("/", async (req, res) => {
           $or: [
             { 'payoutMethods.0': { $exists: true } },
             { 'bankDetails.isSubmitted': true },
-            { razorpayAccountId: { $exists: true, $ne: null } }
+            { cashfreeVendorId: { $exists: true, $ne: null } },
+            { cashfreeBeneficiaryId: { $exists: true, $ne: null } }
           ]
         }).select('_id');
         const eligibleIds = eligibleRetailers.map(r => r._id);

@@ -171,7 +171,25 @@ exports.loginUser = async (req, res) => {
 			responsePayload.forcePasswordReset = user.forcePasswordReset;
 			responsePayload.user.permissions = user.permissions;
 		} else if (role === 'doctor') {
-			responsePayload.forcePasswordReset = user.forcePasswordReset || false;
+			const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
+			const normalizeUrl = (val) => {
+				if (!val || typeof val !== 'string') return null;
+				const trimmed = val.trim();
+				if (!trimmed) return null;
+				return trimmed.startsWith('http://') || trimmed.startsWith('https://')
+					? trimmed
+					: `${baseUrl}/${trimmed.replace(/\\/g, '/').replace(/^\/+/, '')}`;
+			};
+			responsePayload.forcePasswordReset = Boolean(user.forcePasswordReset);
+			responsePayload.user.email = user.email;
+			responsePayload.user.approvalStatus = user.approvalStatus || 'Pending';
+			responsePayload.user.registrationNumber = user.registrationNumber || '';
+			responsePayload.user.certificate = normalizeUrl(user.certificate);
+			responsePayload.user.price = user.price;
+			responsePayload.user.dietPlanFee = user.dietPlanFee;
+			responsePayload.user.countryCode = user.countryCode || '';
+			responsePayload.user.profileImage = normalizeUrl(user.profileImage);
+			responsePayload.user.forcePasswordReset = Boolean(user.forcePasswordReset);
 		}
 
 		res.status(200).json(responsePayload);
@@ -547,7 +565,9 @@ exports.forceChangePassword = async (req, res) => {
 		user.passwordChangedAt = new Date();
 		await user.save();
 
-		res.status(200).json({ message: "Password successfully updated" });
+		const token = generateToken(user);
+		setRefreshCookie(res, generateRefreshToken(user));
+		res.status(200).json({ message: "Password successfully updated", token });
 	} catch (error) {
 		console.error("Force Change Password Error:", error);
 		res.status(500).json({ message: "Server error" });
@@ -579,6 +599,9 @@ exports.changePassword = async (req, res) => {
 
 		const hashedPassword = await bcrypt.hash(newPassword, 10);
 		user.password = hashedPassword;
+		if (user.forcePasswordReset) {
+			user.forcePasswordReset = false;
+		}
 		user.passwordChangedAt = new Date();
 		await user.save();
 

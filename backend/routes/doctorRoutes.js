@@ -18,7 +18,8 @@ const { getAllDoctors,
     getDoctorById,
     bulkDeleteDoctors,
     bulkVerifyDoctors,
-    verifyDoctor } = require("../controllers/doctorController");
+    verifyDoctor,
+    uploadProfileImage } = require("../controllers/doctorController");
 const slotController = require("../controllers/slotController");
 
 // Admin/Doctor Routes
@@ -281,6 +282,7 @@ router.get("/allDoctors", auth, getAllDoctorsData);
 
 // New route to get all public doctors (Safe fields only, truly public)
 router.get("/publicDoctors", require("../controllers/doctorController").getPublicDoctorsData);
+router.get("/publicDoctors/:id", require("../controllers/doctorController").getPublicDoctorById);
 
 // AI-assisted doctor matching from a patient's free-text concern (public,
 // so this is the one AI guardrail keyed by IP rather than user id).
@@ -321,8 +323,41 @@ const doctorCertStorage = new CloudinaryStorage({
 });
 const certificateUpload = multer({ 
     storage: doctorCertStorage,
-    limits: { fileSize: 10 * 1024 * 1024 } // 10MB
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    fileFilter: (req, file, cb) => {
+        if (/^image\/|application\/pdf$/.test(file.mimetype)) return cb(null, true);
+        cb(new Error("Only PDF and image files (JPG, PNG) are allowed for certificates"));
+    }
 });
+
+// Cloudinary storage setup for doctor profile images
+const doctorProfileImageStorage = new CloudinaryStorage({
+    cloudinary: cloudinary,
+    params: async (req, file) => ({
+        folder: "jeevanhub/doctors/profile",
+        resource_type: "image",
+        public_id: Date.now() + "-" + (file.originalname ? file.originalname.split('.')[0] : 'avatar')
+    }),
+});
+const profileImageUpload = multer({
+    storage: doctorProfileImageStorage,
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+        if (/^image\//.test(file.mimetype)) return cb(null, true);
+        cb(new Error("Only image files are allowed"));
+    }
+});
+
+// Upload or replace doctor profile image
+router.post("/:id/profile-image", auth, (req, res, next) => {
+    profileImageUpload.single("image")(req, res, function (err) {
+        if (err) {
+            console.error("Doctor profile image upload error:", err);
+            return res.status(400).json({ message: err.message || "Profile image upload failed" });
+        }
+        next();
+    });
+}, uploadProfileImage);
 
 // Upload degree certificate
 router.post("/:id/certificate", auth, (req, res, next) => {

@@ -161,10 +161,10 @@ router.get("/admin/check-email/:email", auth, async (req, res) => {
     const patient = await Patient.findOne({ email }).select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified');
     if (patient) return res.json({ exists: true, role: "patient", user: patient });
 
-    const doctor = await Doctor.findOne({ email }).select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -razorpayAccountId');
+    const doctor = await Doctor.findOne({ email }).select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -bankDetails');
     if (doctor) return res.json({ exists: true, role: "doctor", user: doctor });
 
-    const retailer = await Retailer.findOne({ email }).select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -razorpayAccountId');
+    const retailer = await Retailer.findOne({ email }).select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -bankDetails -payoutMethods');
     if (retailer) return res.json({ exists: true, role: "retailer", user: retailer });
 
     res.json({ exists: false });
@@ -448,20 +448,38 @@ router.get("/user", auth, async (req, res) => {
     const user = req.user;
     console.log(user, ">>>>>>>>>>", user.role)
 
+    const baseUrl = process.env.BASE_URL || "http://localhost:5000";
+    const normalizeUrl = (val) => {
+        if (!val || typeof val !== "string") return null;
+        const trimmed = val.trim();
+        if (!trimmed) return null;
+        return trimmed.startsWith("http://") || trimmed.startsWith("https://")
+            ? trimmed
+            : `${baseUrl}/${trimmed.replace(/\\/g, "/").replace(/^\/+/, "")}`;
+    };
+
     const responseUser = {
         id: user._id,
         firstName: user.firstName,
         lastName: user.lastName,
         phone: user.phone,
+        countryCode: user.countryCode || "",
         age: user.age,
         gender: user.gender,
         email: user.email,
         role: user.role,
-        profileImage: user.profileImage,
+        profileImage: normalizeUrl(user.profileImage),
     };
 
     if (user.role === 'admin' && user.permissions) {
         responseUser.permissions = user.permissions;
+    } else if (user.role === 'doctor') {
+        responseUser.approvalStatus = user.approvalStatus || 'Pending';
+        responseUser.registrationNumber = user.registrationNumber || '';
+        responseUser.certificate = normalizeUrl(user.certificate);
+        responseUser.price = user.price;
+        responseUser.dietPlanFee = user.dietPlanFee;
+        responseUser.forcePasswordReset = Boolean(user.forcePasswordReset);
     }
 
     res.status(200).json({ user: responseUser });

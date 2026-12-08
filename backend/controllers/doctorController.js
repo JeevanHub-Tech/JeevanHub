@@ -1,11 +1,41 @@
 const Doctor = require("../models/Doctor");
 const Feedback = require("../models/Feedback");
 const DoctorData = require("../models/DoctorData");
+const cashfreeService = require("../services/cashfreeService");
+
+const UPI_REGEX = /^[a-zA-Z0-9.\-_]{1,256}@[a-zA-Z0-9.\-_]{1,64}$/;
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+const normalizeMediaUrl = (url) => {
+	if (!url || typeof url !== "string") return null;
+	const trimmed = url.trim();
+	if (!trimmed) return null;
+	if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+	const cleanPath = trimmed.replace(/\\/g, "/").replace(/^\/+/, "");
+	return `${process.env.BASE_URL || "http://localhost:5000"}/${cleanPath}`;
+};
+
+const sanitizeTextPlaceholder = (val) => {
+	if (val === undefined || val === null) return "";
+	const str = String(val).trim();
+	return str === "Not specified" ? "" : str;
+};
+
+const normalizeSpecializationList = (spec) => {
+	const rawList = Array.isArray(spec)
+		? spec
+		: typeof spec === "string"
+			? spec.split(",")
+			: [];
+	return rawList
+		.map((item) => (typeof item === "string" ? item.trim() : ""))
+		.filter((item) => item && item !== "Not specified");
+};
 
 // Get All Doctors (Public)
 exports.getAllDoctors = async (req, res) => {
 	try {
-		const doctors = await Doctor.find().select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -razorpayAccountId');
+		const doctors = await Doctor.find().select('-password -resetPasswordOTP -resetPasswordOTPExpires -isOTPVerified -bankDetails');
 
 		const doctorsWithQrUrls = doctors.map((doc) => {
 			return {
@@ -114,55 +144,96 @@ exports.getAllDoctorsData = async (req, res) => {
 	}
 };
 
+const PUBLIC_DOCTOR_SELECT =
+	'firstName lastName email gender designation specialization experience price dietPlanFee education college timings languages introduction approvalStatus profileImage address zipCode';
+
+const formatPublicDoctorProfile = (doc, ratingInfo = null) => ({
+	_id: doc._id,
+	firstName: doc.firstName,
+	lastName: doc.lastName,
+	email: doc.email,
+	gender: doc.gender,
+	designation: doc.designation || "",
+	specialization: normalizeSpecializationList(doc.specialization),
+	experience: doc.experience,
+	price: doc.price,
+	dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
+	education: doc.education || "",
+	college: doc.college || "",
+	timings: doc.timings || "",
+	address: sanitizeTextPlaceholder(doc.address),
+	zipCode: sanitizeTextPlaceholder(doc.zipCode),
+	languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
+	introduction: doc.introduction || "",
+	approvalStatus: doc.approvalStatus || 'Pending',
+	profileImage: normalizeMediaUrl(doc.profileImage),
+	rating: ratingInfo ? ratingInfo.averageRating : null,
+	reviewCount: ratingInfo ? ratingInfo.reviewCount : 0,
+});
+
 // Get Public Doctors Data (Safe fields only)
 exports.getPublicDoctorsData = async (req, res) => {
 	try {
 		const [doctors, ratings] = await Promise.all([
 			Doctor.find({ approvalStatus: 'Approved' })
-				.select('firstName lastName email gender designation specialization experience price dietPlanFee education languages introduction approvalStatus profileImage address zipCode')
+				.select(PUBLIC_DOCTOR_SELECT)
 				.lean(),
 			Feedback.aggregate([
 				{ $match: { toType: 'Doctor' } },
-				{ $group: { _id: '$to', averageRating: { $avg: '$stars' } } }
+				{ $group: { _id: '$to', averageRating: { $avg: '$stars' }, reviewCount: { $sum: 1 } } }
 			])
 		]);
-		
-		// Map ratings by doctor ID for quick lookup
+
 		const ratingMap = {};
 		ratings.forEach(r => {
-			if (r._id) ratingMap[r._id.toString()] = r.averageRating;
+			if (r._id) {
+				ratingMap[r._id.toString()] = {
+					averageRating: r.averageRating,
+					reviewCount: r.reviewCount || 0,
+				};
+			}
 		});
 
-		const baseUrl = process.env.BASE_URL || "http://localhost:5000";
-		const formattedDoctors = doctors.map((doc) => ({
-			_id: doc._id,
-			firstName: doc.firstName,
-			lastName: doc.lastName,
-			email: doc.email,
-			gender: doc.gender,
-			designation: doc.designation,
-			specialization: Array.isArray(doc.specialization) && doc.specialization.length > 0
-				? doc.specialization
-				: doc.specialization
-					? [doc.specialization]
-					: ["Not specified"],
-			experience: doc.experience,
-			price: doc.price,
-			dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
-			education: doc.education,
-			languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
-			introduction: doc.introduction || "",
-			approvalStatus: doc.approvalStatus || 'Pending',
-			profileImage: doc.profileImage
-				? (doc.profileImage.startsWith('http') ? doc.profileImage : `${baseUrl}/${doc.profileImage}`)
-				: null,
-			rating: ratingMap[doc._id.toString()] || null
-		}));
+		const formattedDoctors = doctors.map((doc) =>
+			formatPublicDoctorProfile(doc, ratingMap[doc._id.toString()] || null)
+		);
 
 		res.status(200).json(formattedDoctors);
 	} catch (error) {
 		res.status(500).json({
 			message: "Failed to fetch Public Doctors",
+			error: error.message,
+		});
+	}
+};
+
+// Get Single Approved Public Doctor by ID (Safe fields only)
+exports.getPublicDoctorById = async (req, res) => {
+	try {
+		const { id } = req.params;
+		const doc = await Doctor.findOne({ _id: id, approvalStatus: 'Approved' })
+			.select(PUBLIC_DOCTOR_SELECT)
+			.lean();
+
+		if (!doc) {
+			return res.status(404).json({ message: "Doctor not found" });
+		}
+
+		const ratings = await Feedback.aggregate([
+			{ $match: { toType: 'Doctor', to: doc._id } },
+			{ $group: { _id: '$to', averageRating: { $avg: '$stars' }, reviewCount: { $sum: 1 } } }
+		]);
+		const ratingInfo = ratings[0]
+			? { averageRating: ratings[0].averageRating, reviewCount: ratings[0].reviewCount || 0 }
+			: null;
+
+		return res.status(200).json(formatPublicDoctorProfile(doc, ratingInfo));
+	} catch (error) {
+		if (error.name === 'CastError') {
+			return res.status(400).json({ message: "Invalid Doctor ID format" });
+		}
+		return res.status(500).json({
+			message: "Failed to fetch Doctor profile",
 			error: error.message,
 		});
 	}
@@ -285,21 +356,22 @@ exports.getDoctorById = async (req, res) => {
 				firstName: doc.firstName,
 				lastName: doc.lastName,
 				email: doc.email,
-				phone: doc.phone,
+				countryCode: doc.countryCode || "",
+				phone: doc.phone || "",
 				registrationNumber: doc.registrationNumber || "",
 				upiId: doc.upiId || "",
 				age: doc.age,
-				gender: doc.gender,
-				zipCode: doc.zipCode || "Not specified",
-				address: doc.address || "Not specified",
-				designation: doc.designation,
-				specialization: Array.isArray(doc.specialization) && doc.specialization.length > 0
-					? doc.specialization
-					: doc.specialization
-						? [doc.specialization]
-						: ["Not specified"],
+				gender: doc.gender || "",
+				zipCode: sanitizeTextPlaceholder(doc.zipCode),
+				address: sanitizeTextPlaceholder(doc.address),
+				designation: doc.designation || "",
+				specialization: normalizeSpecializationList(doc.specialization),
 				experience: doc.experience,
-				certificate: doc.certificate,
+				college: doc.college || "",
+				languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
+				introduction: doc.introduction || "",
+				timings: doc.timings || "",
+				certificate: normalizeMediaUrl(doc.certificate),
 				price: doc.price,
 				dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
 				availableSlots: doc.availableSlots || {},
@@ -310,15 +382,22 @@ exports.getDoctorById = async (req, res) => {
 					today.setHours(0,0,0,0);
 					return overrideDate >= today;
 				}),
-				education: doc.education,
-				dob: doc.dob,
+				education: doc.education || "",
+				dob: doc.dob || null,
 				approvalStatus: doc.approvalStatus || 'Pending',
-				qrCode: doc.qrCode
-					? `${process.env.BASE_URL || "http://localhost:5000"}/${doc.qrCode}`
-					: null,
-				profileImage: doc.profileImage
-					? (doc.profileImage.startsWith('http') ? doc.profileImage : `${process.env.BASE_URL || "http://localhost:5000"}/${doc.profileImage}`)
-					: null,
+				cashfreeBeneficiaryId: doc.cashfreeBeneficiaryId || null,
+				forcePasswordReset: Boolean(doc.forcePasswordReset),
+				bankDetails: doc.bankDetails || {
+					preferredMode: doc.upiId ? 'upi' : null,
+					accountHolderName: null,
+					accountNumber: null,
+					ifscCode: null,
+					bankName: null,
+					upiId: doc.upiId || null,
+					isSubmitted: Boolean(doc.upiId)
+				},
+				qrCode: normalizeMediaUrl(doc.qrCode),
+				profileImage: normalizeMediaUrl(doc.profileImage),
 			};
 			return res.status(200).json(formattedDoctor);
 		}
@@ -346,57 +425,205 @@ exports.updateDoctor = async (req, res) => {
         let doctor = await Doctor.findById(id);
 
         if (doctor) {
-            if (updates.firstName !== undefined) doctor.firstName = updates.firstName;
-            if (updates.lastName !== undefined) doctor.lastName = updates.lastName;
-            if (updates.email !== undefined) doctor.email = updates.email;
-            if (updates.phone !== undefined) doctor.phone = updates.phone;
-            if (updates.registrationNumber !== undefined) doctor.registrationNumber = updates.registrationNumber;
-            if (updates.experience !== undefined) doctor.experience = updates.experience;
-            if (updates.specialization !== undefined) doctor.specialization = updates.specialization; 
-            if (updates.gender !== undefined) doctor.gender = updates.gender;
-            if (updates.zipCode !== undefined) doctor.zipCode = updates.zipCode; 
-            if (updates.address !== undefined) doctor.address = updates.address;
-            if (updates.price !== undefined) doctor.price = updates.price;
-            if (updates.dietPlanFee !== undefined) doctor.dietPlanFee = Number(updates.dietPlanFee);
-            if (updates.education !== undefined) doctor.education = updates.education;
-            if (updates.designation !== undefined) doctor.designation = updates.designation;
+            const prevBank = doctor.bankDetails || {};
+            const prevPreferredMode = prevBank.preferredMode || (doctor.upiId ? 'upi' : (prevBank.accountNumber ? 'bank_account' : null));
+            const prevActiveInstrument = prevPreferredMode === 'bank_account'
+                ? `${prevBank.accountNumber || ''}|${prevBank.ifscCode || ''}`
+                : `${prevBank.upiId || doctor.upiId || ''}`;
+
+            if (updates.firstName !== undefined) doctor.firstName = String(updates.firstName).trim();
+            if (updates.lastName !== undefined) doctor.lastName = String(updates.lastName).trim();
+            if (updates.email !== undefined) doctor.email = String(updates.email).trim().toLowerCase();
+            if (updates.countryCode !== undefined) {
+                doctor.countryCode = updates.countryCode ? String(updates.countryCode).trim() : undefined;
+            }
+            if (updates.phone !== undefined) doctor.phone = updates.phone ? String(updates.phone).trim() : "";
+            if (updates.registrationNumber !== undefined) {
+                const reg = String(updates.registrationNumber || "").trim();
+                // Empty string would collide with the unique sparse index across multiple unverified doctors
+                doctor.registrationNumber = reg || undefined;
+            }
+            if (updates.experience !== undefined) {
+                doctor.experience = updates.experience === "" || updates.experience === null
+                    ? undefined
+                    : Number(updates.experience);
+            }
+            if (updates.specialization !== undefined) {
+                doctor.specialization = normalizeSpecializationList(updates.specialization);
+            }
+            if (updates.gender !== undefined) doctor.gender = updates.gender || undefined;
+            if (updates.dob !== undefined) {
+                if (updates.dob === "" || updates.dob === null) {
+                    doctor.dob = null;
+                } else {
+                    doctor.dob = updates.dob;
+                    if (!(doctor.dob instanceof Date) || isNaN(doctor.dob.getTime())) {
+                        return res.status(400).json({ success: false, message: "Invalid Date of Birth format" });
+                    }
+                    if (doctor.dob > new Date()) {
+                        return res.status(400).json({ success: false, message: "Date of Birth cannot be in the future" });
+                    }
+                }
+            }
+            if (updates.zipCode !== undefined) doctor.zipCode = sanitizeTextPlaceholder(updates.zipCode);
+            if (updates.address !== undefined) doctor.address = sanitizeTextPlaceholder(updates.address);
+            if (updates.price !== undefined && updates.price !== "" && updates.price !== null) {
+                const parsedPrice = Number(updates.price);
+                if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+                    return res.status(400).json({ success: false, message: "Consultation fee must be a valid non-negative number" });
+                }
+                doctor.price = parsedPrice;
+            }
+            if (updates.dietPlanFee !== undefined && updates.dietPlanFee !== "" && updates.dietPlanFee !== null) {
+                const parsedDietFee = Number(updates.dietPlanFee);
+                if (!Number.isFinite(parsedDietFee) || parsedDietFee < 0) {
+                    return res.status(400).json({ success: false, message: "Diet plan fee must be a valid non-negative number" });
+                }
+                doctor.dietPlanFee = parsedDietFee;
+            }
+            if (updates.education !== undefined) doctor.education = updates.education ? String(updates.education).trim() : "";
+            if (updates.college !== undefined) doctor.college = updates.college ? String(updates.college).trim() : "";
+            if (updates.designation !== undefined) doctor.designation = updates.designation ? String(updates.designation).trim() : "";
+            if (updates.timings !== undefined) doctor.timings = updates.timings ? String(updates.timings).trim() : "";
             if (updates.profileImage !== undefined) doctor.profileImage = updates.profileImage;
             if (updates.certificate !== undefined) doctor.certificate = updates.certificate;
-            if (updates.introduction !== undefined) doctor.introduction = updates.introduction;
-            if (updates.languages !== undefined) doctor.languages = updates.languages;
+            if (updates.introduction !== undefined) doctor.introduction = updates.introduction ? String(updates.introduction).trim() : "";
+            if (updates.languages !== undefined) {
+                const rawLangs = Array.isArray(updates.languages)
+                    ? updates.languages
+                    : typeof updates.languages === 'string'
+                        ? updates.languages.split(',')
+                        : [];
+                doctor.languages = rawLangs.map((l) => String(l).trim()).filter(Boolean);
+            }
             if (updates.availableSlots !== undefined) doctor.availableSlots = updates.availableSlots;
+
             if (updates.upiId !== undefined) {
-                if (updates.upiId && !/^[a-zA-Z0-9.\-_]{1,256}@[a-zA-Z0-9.\-_]{1,64}$/.test(updates.upiId)) {
+                const cleanedUpi = updates.upiId ? String(updates.upiId).trim() : "";
+                if (cleanedUpi && !UPI_REGEX.test(cleanedUpi)) {
                     return res.status(400).json({ success: false, message: "Invalid UPI ID format" });
                 }
-                doctor.upiId = updates.upiId;
+                doctor.upiId = cleanedUpi;
             }
+
+            const payoutFieldsUpdated = updates.upiId !== undefined || updates.bankDetails !== undefined;
             if (updates.bankDetails !== undefined) {
                 const b = updates.bankDetails || {};
+                const resolvedPreferredMode = ['bank_account', 'upi'].includes(b.preferredMode)
+                    ? b.preferredMode
+                    : (b.accountNumber ? 'bank_account' : (b.upiId ? 'upi' : (prevBank.preferredMode || null)));
+
+                const nextAccountHolderName = b.accountHolderName !== undefined
+                    ? (b.accountHolderName ? String(b.accountHolderName).trim() : `${doctor.firstName} ${doctor.lastName}`.trim())
+                    : (prevBank.accountHolderName || `${doctor.firstName} ${doctor.lastName}`.trim());
+                const nextAccountNumber = b.accountNumber !== undefined
+                    ? (b.accountNumber ? String(b.accountNumber).trim() : null)
+                    : (prevBank.accountNumber || null);
+                const nextIfscCode = b.ifscCode !== undefined
+                    ? (b.ifscCode ? String(b.ifscCode).toUpperCase().trim() : null)
+                    : (prevBank.ifscCode || null);
+                const nextBankName = b.bankName !== undefined
+                    ? (b.bankName ? String(b.bankName).trim() : null)
+                    : (prevBank.bankName || null);
+
+                const rawBankUpi = b.upiId !== undefined
+                    ? (b.upiId ? String(b.upiId).trim() : null)
+                    : (resolvedPreferredMode === 'bank_account'
+                        ? (prevBank.upiId || null)
+                        : (doctor.upiId ? String(doctor.upiId).trim() : prevBank.upiId || null));
+
+                if (rawBankUpi && !UPI_REGEX.test(rawBankUpi)) {
+                    return res.status(400).json({ success: false, message: "Invalid UPI ID format" });
+                }
+                if (nextIfscCode && !IFSC_REGEX.test(nextIfscCode)) {
+                    return res.status(400).json({ success: false, message: "Invalid IFSC code format (expected e.g. SBIN0001234)" });
+                }
+
                 doctor.bankDetails = {
-                    accountHolderName: b.accountHolderName || `${doctor.firstName} ${doctor.lastName}`,
-                    accountNumber: b.accountNumber || null,
-                    ifscCode: b.ifscCode ? b.ifscCode.toUpperCase().trim() : null,
-                    bankName: b.bankName || null,
-                    upiId: b.upiId || doctor.upiId || null,
-                    isSubmitted: Boolean(b.accountNumber || b.upiId)
+                    preferredMode: resolvedPreferredMode,
+                    accountHolderName: nextAccountHolderName,
+                    accountNumber: nextAccountNumber,
+                    ifscCode: nextIfscCode,
+                    bankName: nextBankName,
+                    upiId: rawBankUpi,
+                    isSubmitted: Boolean(nextAccountNumber || rawBankUpi)
                 };
-                if (b.upiId && !doctor.upiId) {
-                    doctor.upiId = b.upiId;
+                if (resolvedPreferredMode === 'upi' && rawBankUpi) {
+                    doctor.upiId = rawBankUpi;
                 }
             }
 
-			await doctor.save();
-			console.log("Updated Doctor details successfully");
-			
-			const safeData = doctor.toObject();
-			delete safeData.password;
-			delete safeData.resetPasswordOTP;
-			delete safeData.resetPasswordOTPExpires;
-			delete safeData.isOTPVerified;
-			delete safeData.forcePasswordReset;
-			
-            return res.status(200).json({ success: true, message: "Doctor profile updated", data: safeData });
+            let payoutSync = null;
+            let shouldSyncBeneficiary = false;
+            if (payoutFieldsUpdated) {
+                const nextBank = doctor.bankDetails || {};
+                const nextMode = nextBank.preferredMode || (doctor.upiId ? 'upi' : (nextBank.accountNumber ? 'bank_account' : null));
+                const nextActiveInstrument = nextMode === 'bank_account'
+                    ? `${nextBank.accountNumber || ''}|${nextBank.ifscCode || ''}`
+                    : `${nextBank.upiId || doctor.upiId || ''}`;
+                const instrumentChanged = nextMode !== prevPreferredMode || nextActiveInstrument !== prevActiveInstrument;
+
+                if (instrumentChanged) {
+                    doctor.cashfreeBeneficiaryId = null;
+                }
+
+                const hasActiveCredentials = nextMode === 'bank_account'
+                    ? Boolean(nextBank.accountNumber && nextBank.ifscCode)
+                    : Boolean(nextBank.upiId || doctor.upiId);
+                shouldSyncBeneficiary = hasActiveCredentials && (instrumentChanged || !doctor.cashfreeBeneficiaryId);
+            }
+
+            await doctor.save();
+
+            if (shouldSyncBeneficiary) {
+                const activeBank = doctor.bankDetails || {};
+                const activeMode = activeBank.preferredMode || (doctor.upiId ? 'upi' : 'bank_account');
+                const activeUpi = activeMode === 'upi' ? (activeBank.upiId || doctor.upiId) : null;
+                try {
+                    const beneRes = await cashfreeService.syncBeneficiary({
+                        entityType: 'doctor',
+                        entityId: doctor._id,
+                        name: activeBank.accountHolderName || `${doctor.firstName} ${doctor.lastName}`.trim(),
+                        email: doctor.email,
+                        phone: doctor.phone,
+                        bankAccount: activeMode === 'bank_account' ? activeBank.accountNumber : null,
+                        ifsc: activeMode === 'bank_account' ? activeBank.ifscCode : null,
+                        upiId: activeUpi
+                    });
+                    doctor.cashfreeBeneficiaryId = beneRes.beneficiaryId;
+                    await doctor.save();
+                    payoutSync = {
+                        synced: true,
+                        beneficiaryId: beneRes.beneficiaryId,
+                        simulated: Boolean(beneRes.simulated)
+                    };
+                } catch (syncErr) {
+                    console.warn(`Non-blocking Cashfree beneficiary sync warning for doctor ${doctor._id}:`, syncErr.message);
+                    payoutSync = {
+                        synced: false,
+                        warning: syncErr.message
+                    };
+                }
+            }
+
+            console.log("Updated Doctor details successfully");
+
+            const safeData = doctor.toObject();
+            delete safeData.password;
+            delete safeData.resetPasswordOTP;
+            delete safeData.resetPasswordOTPExpires;
+            delete safeData.isOTPVerified;
+            delete safeData.forcePasswordReset;
+            safeData.profileImage = normalizeMediaUrl(safeData.profileImage);
+            safeData.certificate = normalizeMediaUrl(safeData.certificate);
+            safeData.qrCode = normalizeMediaUrl(safeData.qrCode);
+
+            return res.status(200).json({
+                success: true,
+                message: "Doctor profile updated",
+                data: safeData,
+                ...(payoutSync ? { payoutSync } : {})
+            });
         }
 
         // --- If ID is not found ---
@@ -405,9 +632,57 @@ exports.updateDoctor = async (req, res) => {
     } catch (error) {
         console.error("Update Error:", error);
         if (error.name === 'CastError') {
-            return res.status(400).json({ success: false, message: "Invalid Doctor ID format" });
+            return res.status(400).json({ success: false, message: "Invalid field format" });
+        }
+        if (error.name === 'ValidationError') {
+            const firstErr = Object.values(error.errors || {})[0];
+            return res.status(400).json({
+                success: false,
+                message: firstErr?.message || error.message || "Validation failed"
+            });
+        }
+        if (error.code === 11000) {
+            const dupField = Object.keys(error.keyPattern || error.keyValue || {})[0] || "field";
+            const friendlyField = dupField === 'registrationNumber'
+                ? 'AYUSH Registration Number'
+                : dupField === 'email'
+                    ? 'Email address'
+                    : dupField;
+            return res.status(400).json({
+                success: false,
+                message: `${friendlyField} is already registered to another account.`
+            });
         }
         return res.status(500).json({ success: false, message: "Internal Server Error", error: error.message });
+    }
+};
+
+// Upload / replace the doctor's profile image
+exports.uploadProfileImage = async (req, res) => {
+    const { id } = req.params;
+    try {
+        if (req.user.role !== 'admin' && req.user._id.toString() !== id) {
+            return res.status(403).json({ message: "Not authorized to update this doctor's image" });
+        }
+        if (!req.file || !req.file.path) {
+            return res.status(400).json({ message: "No image file uploaded" });
+        }
+
+        const doctor = await Doctor.findById(id);
+        if (!doctor) {
+            return res.status(404).json({ message: "Doctor not found" });
+        }
+
+        doctor.profileImage = req.file.path;
+        await doctor.save();
+
+        return res.status(200).json({
+            message: "Profile image updated successfully",
+            url: req.file.path,
+        });
+    } catch (error) {
+        console.error("Error uploading doctor profile image:", error);
+        return res.status(500).json({ message: "Failed to upload profile image", error: error.message });
     }
 };
 

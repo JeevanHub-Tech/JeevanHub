@@ -225,7 +225,7 @@ function DoctorDetail() {
 				const result = await response.json();
 
 				if (response.ok) {
-					if (bookingData.amountPaid > 0) {
+					if ((result.booking?.amountPaid ?? bookingData.amountPaid) > 0) {
 						setCurrentBooking(result.booking);
 						setShowManualUpi(false);
 						setPaymentModalOpen(true);
@@ -252,7 +252,9 @@ function DoctorDetail() {
 				headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
 				body: JSON.stringify({
 					amount: currentBooking.amountPaid,
-					customerName: patientName || undefined
+					customerName: patientName || undefined,
+					bookingId: currentBooking._id,
+					purpose: "consultation"
 				}),
 			});
 			const cfOrder = await res.json();
@@ -264,6 +266,14 @@ function DoctorDetail() {
 				throw new Error("Cashfree SDK is loading. Please try again in a moment.");
 			}
 
+			try {
+				sessionStorage.setItem("jh_pending_cashfree_order", JSON.stringify({
+					type: "consultation",
+					bookingId: currentBooking._id,
+					cashfreeOrderId: cfOrder.order_id
+				}));
+			} catch {}
+
 			const cashfree = window.Cashfree({ mode: CASHFREE_ENV });
 			const checkoutOptions = {
 				paymentSessionId: cfOrder.payment_session_id,
@@ -271,7 +281,11 @@ function DoctorDetail() {
 			};
 
 			const result = await cashfree.checkout(checkoutOptions);
-			if (result.error) {
+			if (result?.redirect) {
+				return;
+			}
+			if (result?.error) {
+				try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 				console.error("Cashfree checkout error:", result.error);
 				alert(result.error.message || "Payment was not completed.");
 				setPayingViaCashfree(false);
@@ -291,6 +305,7 @@ function DoctorDetail() {
 				const verifyData = await verifyRes.json();
 				if (!verifyRes.ok) throw new Error(verifyData.error || "Payment verification failed");
 
+				try { sessionStorage.removeItem("jh_pending_cashfree_order"); } catch {}
 				setPaymentModalOpen(false);
 				setCurrentBooking(null);
 				alert("Payment successful! Your appointment is confirmed.");
@@ -460,6 +475,9 @@ function DoctorDetail() {
 							/>
 							<div className="min-w-0 flex-1">
 								<h1 className="font-display text-2xl text-foreground">{doctorDisplayName}</h1>
+								{doctor.designation ? (
+									<p className="text-sm font-medium text-primary">{doctor.designation}</p>
+								) : null}
 								<p className="text-sm text-muted-foreground">{t("doctorDetail.experience", { years: parseInt(doctor.experience) || doctor.experience || 0 })}</p>
 								<div className="mt-2 flex flex-wrap gap-1.5">
 									{specializations.map((spec, idx) => (
@@ -471,9 +489,47 @@ function DoctorDetail() {
 							</div>
 						</div>
 
-						<div className="mt-4 border-t border-border pt-4">
-							<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.education")}</p>
-							<p className="mt-1 text-sm text-foreground">{doctor.education || "Ayurvedic Practitioner"}</p>
+						<div className="mt-4 space-y-3 border-t border-border pt-4">
+							<div>
+								<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.education")}</p>
+								<p className="mt-1 text-sm text-foreground">
+									{doctor.education || "Ayurvedic Practitioner"}
+									{doctor.college ? ` • ${doctor.college}` : ""}
+								</p>
+							</div>
+
+							{doctor.introduction ? (
+								<div>
+									<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.aboutDoctor", "About Doctor")}</p>
+									<ExpandableText text={doctor.introduction} maxLength={240} className="mt-1 text-sm text-foreground" />
+								</div>
+							) : null}
+
+							{(Array.isArray(doctor.languages) && doctor.languages.length > 0) || doctor.address || doctor.timings ? (
+								<div className="grid grid-cols-1 gap-2 pt-1 text-sm sm:grid-cols-2">
+									{Array.isArray(doctor.languages) && doctor.languages.length > 0 ? (
+										<div>
+											<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.languages", "Languages Spoken")}</p>
+											<p className="mt-0.5 text-foreground">{doctor.languages.join(", ")}</p>
+										</div>
+									) : null}
+									{doctor.timings ? (
+										<div>
+											<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.timings", "Consultation Timings")}</p>
+											<p className="mt-0.5 text-foreground">{doctor.timings}</p>
+										</div>
+									) : null}
+									{doctor.address && doctor.address !== "Not specified" ? (
+										<div className="sm:col-span-2">
+											<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("doctorDetail.clinicAddress", "Clinic Location")}</p>
+											<p className="mt-0.5 text-foreground">
+												{doctor.address}
+												{doctor.zipCode && doctor.zipCode !== "Not specified" ? `, ${doctor.zipCode}` : ""}
+											</p>
+										</div>
+									) : null}
+								</div>
+							) : null}
 						</div>
 					</div>
 
@@ -691,7 +747,7 @@ function DoctorDetail() {
 				</DialogContent>
 			</Dialog>
 
-			<Dialog open={paymentModalOpen && Boolean(currentBooking)} onOpenChange={(open) => !open && handleCancelPayment()}>
+			<Dialog open={paymentModalOpen && Boolean(currentBooking) && !payingViaCashfree} onOpenChange={(open) => { if (!open && !payingViaCashfree) handleCancelPayment(); }}>
 				<DialogContent className="max-w-2xl">
 					<DialogTitle>{t("doctorDetail.paymentModal.title")}</DialogTitle>
 					<p className="rounded-(--jh-radius-md) bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">

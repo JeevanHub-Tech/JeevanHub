@@ -1,7 +1,54 @@
 const mongoose = require("mongoose");
 const Doctor = require("../models/Doctor");
 const Feedback = require("../models/Feedback");
+const Booking = require("../models/Booking");
 const DoctorData = require("../models/DoctorData");
+
+/**
+ * Aggregate combined doctor ratings from Feedback (stars) and Booking (rating).
+ * @param {string|null} doctorId Optional single doctor ID to filter by
+ * @returns {Promise<Record<string, { averageRating: number, reviewCount: number }>>}
+ */
+async function getDoctorRatingStats(doctorId = null) {
+	const feedbackMatch = { toType: 'Doctor', stars: { $gte: 1 } };
+	const bookingMatch = { rating: { $gte: 1 } };
+	if (doctorId && mongoose.Types.ObjectId.isValid(doctorId)) {
+		const oid = new mongoose.Types.ObjectId(doctorId);
+		feedbackMatch.to = oid;
+		bookingMatch.doctorId = oid;
+	}
+
+	const [feedbackRatings, bookingRatings] = await Promise.all([
+		Feedback.aggregate([
+			{ $match: feedbackMatch },
+			{ $group: { _id: '$to', sum: { $sum: '$stars' }, count: { $sum: 1 } } },
+		]),
+		Booking.aggregate([
+			{ $match: bookingMatch },
+			{ $group: { _id: '$doctorId', sum: { $sum: '$rating' }, count: { $sum: 1 } } },
+		]),
+	]);
+
+	const totals = {};
+	for (const row of [...feedbackRatings, ...bookingRatings]) {
+		if (!row._id) continue;
+		const key = row._id.toString();
+		if (!totals[key]) totals[key] = { sum: 0, count: 0 };
+		totals[key].sum += Number(row.sum || 0);
+		totals[key].count += Number(row.count || 0);
+	}
+
+	const stats = {};
+	for (const [key, { sum, count }] of Object.entries(totals)) {
+		if (count > 0) {
+			stats[key] = {
+				averageRating: Number((sum / count).toFixed(1)),
+				reviewCount: count,
+			};
+		}
+	}
+	return stats;
+}
 
 // Get All Doctors (Public)
 exports.getAllDoctors = async (req, res) => {
@@ -118,47 +165,42 @@ exports.getAllDoctorsData = async (req, res) => {
 // Get Public Doctors Data (Safe fields only)
 exports.getPublicDoctorsData = async (req, res) => {
 	try {
-		const [doctors, ratings] = await Promise.all([
+		const [doctors, ratingStats] = await Promise.all([
 			Doctor.find({ approvalStatus: 'Approved' })
 				.select('firstName lastName email gender designation specialization experience price dietPlanFee education languages introduction approvalStatus profileImage address zipCode')
 				.lean(),
-			Feedback.aggregate([
-				{ $match: { toType: 'Doctor' } },
-				{ $group: { _id: '$to', averageRating: { $avg: '$stars' } } }
-			])
+			getDoctorRatingStats(),
 		]);
-		
-		// Map ratings by doctor ID for quick lookup
-		const ratingMap = {};
-		ratings.forEach(r => {
-			if (r._id) ratingMap[r._id.toString()] = r.averageRating;
-		});
 
 		const baseUrl = process.env.BASE_URL || "http://localhost:5000";
-		const formattedDoctors = doctors.map((doc) => ({
-			_id: doc._id,
-			firstName: doc.firstName,
-			lastName: doc.lastName,
-			email: doc.email,
-			gender: doc.gender,
-			designation: doc.designation,
-			specialization: Array.isArray(doc.specialization) && doc.specialization.length > 0
-				? doc.specialization
-				: doc.specialization
-					? [doc.specialization]
-					: ["Not specified"],
-			experience: doc.experience,
-			price: doc.price,
-			dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
-			education: doc.education,
-			languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
-			introduction: doc.introduction || "",
-			approvalStatus: doc.approvalStatus || 'Pending',
-			profileImage: doc.profileImage
-				? (doc.profileImage.startsWith('http') ? doc.profileImage : `${baseUrl}/${doc.profileImage}`)
-				: null,
-			rating: ratingMap[doc._id.toString()] || null
-		}));
+		const formattedDoctors = doctors.map((doc) => {
+			const stat = ratingStats[doc._id.toString()];
+			return {
+				_id: doc._id,
+				firstName: doc.firstName,
+				lastName: doc.lastName,
+				email: doc.email,
+				gender: doc.gender,
+				designation: doc.designation,
+				specialization: Array.isArray(doc.specialization) && doc.specialization.length > 0
+					? doc.specialization
+					: doc.specialization
+						? [doc.specialization]
+						: ["Not specified"],
+				experience: doc.experience,
+				price: doc.price,
+				dietPlanFee: doc.dietPlanFee !== undefined ? doc.dietPlanFee : 299,
+				education: doc.education,
+				languages: Array.isArray(doc.languages) ? doc.languages.filter(Boolean) : [],
+				introduction: doc.introduction || "",
+				approvalStatus: doc.approvalStatus || 'Pending',
+				profileImage: doc.profileImage
+					? (doc.profileImage.startsWith('http') ? doc.profileImage : `${baseUrl}/${doc.profileImage}`)
+					: null,
+				rating: stat ? stat.averageRating : null,
+				reviewCount: stat ? stat.reviewCount : 0,
+			};
+		});
 
 		res.status(200).json(formattedDoctors);
 	} catch (error) {
@@ -185,10 +227,8 @@ exports.getPublicDoctorById = async (req, res) => {
 			return res.status(404).json({ message: "Doctor not found" });
 		}
 
-		const ratings = await Feedback.aggregate([
-			{ $match: { toType: 'Doctor', to: new mongoose.Types.ObjectId(id) } },
-			{ $group: { _id: '$to', averageRating: { $avg: '$stars' } } }
-		]);
+		const ratingStats = await getDoctorRatingStats(id);
+		const stat = ratingStats[id];
 
 		const baseUrl = process.env.BASE_URL || "http://localhost:5000";
 		const specializations = Array.isArray(doc.specialization) && doc.specialization.length > 0
@@ -220,7 +260,8 @@ exports.getPublicDoctorById = async (req, res) => {
 				? (doc.profileImage.startsWith('http') ? doc.profileImage : `${baseUrl}/${doc.profileImage}`)
 				: null,
 			upiId: doc.upiId || "",
-			rating: ratings.length > 0 ? ratings[0].averageRating : null
+			rating: stat ? stat.averageRating : null,
+			reviewCount: stat ? stat.reviewCount : 0,
 		};
 
 		res.status(200).json(formattedDoctor);

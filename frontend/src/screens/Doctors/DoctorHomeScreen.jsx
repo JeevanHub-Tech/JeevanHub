@@ -7,6 +7,7 @@ import { DashboardShell, DashboardPageHeader } from "@/components/layout/Dashboa
 import { DashboardNavCard } from "@/components/layout/DashboardNavCard";
 import { Button } from "@/components/ui/button";
 import { AuthContext } from "@/context/AuthContext";
+import DoctorDemoSection from "./DoctorDemoSection";
 
 function DoctorHomeScreen() {
 	const { t } = useTranslation();
@@ -58,11 +59,16 @@ function DoctorHomeScreen() {
 					</Button>
 				}
 			/>
+
+			{/* Navigation Cards Grid */}
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{navCards.map((card) => (
 					<DashboardNavCard key={card.to} {...card} />
 				))}
 			</div>
+
+			{/* Centered Doctor Demo Video Button & Expandable Screen */}
+			<DoctorDemoSection />
 		</DashboardShell>
 	);
 }

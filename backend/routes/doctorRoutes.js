@@ -283,6 +283,7 @@ router.get("/allDoctors", auth, getAllDoctorsData);
 // New route to get all public doctors (Safe fields only, truly public)
 router.get("/publicDoctors", require("../controllers/doctorController").getPublicDoctorsData);
 router.get("/publicDoctors/:id", require("../controllers/doctorController").getPublicDoctorById);
+router.get("/public/:id", require("../controllers/doctorController").getPublicDoctorById);
 
 // AI-assisted doctor matching from a patient's free-text concern (public,
 // so this is the one AI guardrail keyed by IP rather than user id).

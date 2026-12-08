@@ -469,6 +469,8 @@ router.get("/user", auth, async (req, res) => {
         email: user.email,
         role: user.role,
         profileImage: normalizeUrl(user.profileImage),
+        price: user.price,
+        dietPlanFee: user.dietPlanFee,
     };
 
     if (user.role === 'admin' && user.permissions) {

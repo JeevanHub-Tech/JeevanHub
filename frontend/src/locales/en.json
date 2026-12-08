@@ -56,7 +56,20 @@
       "healthBlogsDesc": "Publish and manage articles",
       "patientReviews": "Patient's Reviews",
       "patientReviewsDesc": "See feedback from patients"
-    }
+    },
+    "demoVideo": {
+      "badge": "Doctor Guide",
+      "title": "Doctor Portal Walkthrough",
+      "subtitle": "Watch our walkthrough to learn how to manage appointment slots, host video consultations, and issue custom Ayurvedic diet plans.",
+      "doctorGuide": "Doctor Walkthrough",
+      "step1Title": "1. Slot & Fee Management",
+      "step1Desc": "Set your weekly availability, manage consultation timings, and configure consultation fees.",
+      "step2Title": "2. Conduct Video Calls",
+      "step2Desc": "Join secure 1-on-1 encrypted video rooms with patients directly from your dashboard.",
+      "step3Title": "3. Diet Plans & Prescriptions",
+      "step3Desc": "Upload comprehensive digital diet charts and Ayurvedic prescriptions for your patients."
+    },
+    "watchDemoVideo": "Watch Doctor Demo Video"
   },
   "appointmentSlots": {
     "title": "My Appointment Slots",
@@ -524,7 +537,8 @@
       "male": "Male",
       "female": "Female",
       "other": "Other"
-    }
+    },
+    "closeVideo": "Close Video"
   },
   "patientNav": {
     "home": "Home",
@@ -965,6 +979,20 @@
       "submitting": "Submitting…",
       "orCallUs": "Or call us on +91 8688324518",
       "defaultError": "Something went wrong. Please try again."
+    },
+    "demoVideo": {
+      "badge": "How JeevanHub Works",
+      "title": "See How Easy It Is to Receive Personalized Care",
+      "subtitle": "Watch our quick walkthrough to see how effortless it is to consult certified Ayurvedic doctors, receive custom diet plans, and order authentic remedies.",
+      "patientGuide": "Patient Walkthrough",
+      "duration": "2:15 min",
+      "watchDemoBtn": "Watch Demo",
+      "step1Title": "1. Book Verified Doctor",
+      "step1Desc": "Choose certified BAMS & MD Ayurvedic practitioners by specialty, language, and verified ratings.",
+      "step2Title": "2. Video Consult & Diet Plan",
+      "step2Desc": "Conduct a 1-on-1 confidential video consultation and receive your personalized diet and wellness plan.",
+      "step3Title": "3. Pure Medicine Delivery",
+      "step3Desc": "Get authentic, lab-tested herbal formulations and medicines delivered straight to your doorstep."
     }
   },
   "doctorsScreen": {
@@ -1221,88 +1249,8 @@
     "translateToHindi": "Translate to Hindi (हिंदी)"
   },
   "adminPatient": {
-    "backToPatients": "Back to Patients",
-    "patientDashboard": "Patient Dashboard",
-    "completeMedicalInfo": "Complete medical and dietary information",
-    "updateProfile": "Update Profile",
-    "uploadPhoto": "Upload Photo",
-    "dob": "Date of Birth",
-    "dobLabel": "DOB:",
-    "gender": "Gender",
-    "selectGender": "Select gender",
-    "pincode": "Pincode",
-    "address": "Address",
-    "patientIdLabel": "Patient ID:",
-    "age": "Age",
-    "imageSizeLimit": "Image must be less than 500KB",
-    "onlyImagesAllowed": "Only image files allowed",
-    "updateFailed": "Failed to update profile. Please try again.",
-    "updateError": "An error occurred while updating the profile. Please try again.",
-    "tabs": {
-      "prescriptions": "Prescriptions",
-      "dietPlan": "Diet Plan",
-      "history": "History",
-      "transactions": "Transactions",
-      "feedback": "Feedback"
-    },
-    "dietPlanTitle": "Ayurvedic Diet & Wellness Plan",
-    "dietPlanSubtitle": "Personalized Prakriti-based nutritional and lifestyle guidelines",
-    "reviewedAndApproved": "Reviewed & Approved by {{doctor}}",
-    "doctorNotes": "Doctor Notes:",
-    "constitution": "Constitution (Prakriti)",
-    "bmiCategory": "BMI Category",
-    "targetedHealthFocus": "Targeted Health Focus",
-    "sevenDayMealPlan": "7-Day Meal Plan",
-    "cookingAndAvoidance": "Cooking & Avoidance",
-    "yogaAndLifestyle": "Yoga & Lifestyle",
-    "noMealSchedule": "No daily meal schedule specified.",
-    "foodsAvoidTitle": "Foods & Combinations to Avoid (Viruddha Ahara)",
-    "doshaAggravating": "Dosha-Aggravating",
-    "healthConditionsAvoid": "Health Conditions",
-    "seasonalRitucharya": "Seasonal (Ritucharya)",
-    "cookingSpiceGuidelines": "Cooking & Spice Guidelines",
-    "method": "Method:",
-    "generalDietaryRules": "General Dietary Rules",
-    "routineOverview": "Routine Overview:",
-    "morningSequence": "Morning Sequence",
-    "eveningSequence": "Evening Restorative Sequence",
-    "noMorningAsanas": "No morning asanas assigned.",
-    "noEveningAsanas": "No evening asanas assigned.",
-    "dailyRoutineLifestyle": "Daily Routine & Lifestyle (Dinacharya)",
-    "weeklyDietYogaPlan": "Weekly Diet & Yoga Plan",
-    "assignedPlan": "Assigned Plan",
-    "juiceDetox": "Juice / Detox",
-    "yogaRoutines": "Yoga Routines",
-    "morningFlow": "Morning Flow",
-    "eveningFlow": "Evening Flow",
-    "noPlanTitle": "No Ayurvedic Diet Plan Yet",
-    "noPlanDesc": "Once the patient completes their Prakriti assessment and an AI plan is generated, or a doctor reviews and assigns a meal & yoga plan, it will appear here.",
-    "medicalHistoryAppointments": "Medical History & Appointments",
-    "upcomingSchedule": "Upcoming Schedule",
-    "reasonForVisit": "Reason for Visit:",
-    "joinVideoConsultation": "Join Video Consultation",
-    "videoLinkNote": "Video room link will activate before consultation",
-    "noUpcomingAppointments": "No upcoming appointments",
-    "scheduledVisitsDesc": "Scheduled visits will appear here.",
-    "pastVisits": "Past Visits",
-    "cancelled": "Cancelled",
-    "completed": "Completed",
-    "diagnosis": "Diagnosis:",
-    "doctorNote": "Doctor Note:",
-    "noPastVisits": "No past visits recorded",
-    "transactionHistory": "Transaction History",
-    "searchTransactionsPlaceholder": "Search by Doctor, Amount, or ID...",
-    "transactionId": "Transaction ID",
-    "date": "Date",
-    "doctor": "Doctor / Retailer",
-    "description": "Description",
-    "amountPaid": "Amount Paid",
-    "consultationWith": "Consultation with",
-    "medicineOrder": "Medicine order",
-    "items": "items",
-    "consultation": "Consultation",
-    "medicine": "Medicine",
-    "noTransactionsFound": "No transactions found."
+    "regionalCuisine": "Regional Cuisine Style",
+    "regionalAvoid": "Regional Dishes to Avoid / Modify"
   },
   "chatbot": {
     "title": "Sanjeevani AI Health Assistant",
@@ -2469,74 +2417,13 @@
     }
   },
   "wellnessProfileForm": {
-    "title": "Ayurveda wellness profile",
-    "subtitle": "Share as much or as little as you'd like — everything here is optional and only used to personalize your Ayurvedic diet plan.",
-    "basicDetails": "Basic details",
-    "heightCm": "Height (cm)",
-    "weightKg": "Weight (kg)",
-    "bodyType": "Body type",
-    "optional": "(optional)",
-    "selectBodyType": "Select body type",
-    "bmi": "BMI:",
-    "healthInfo": "Health information",
-    "conditions": {
-      "diabetes": "Diabetes",
-      "highBP": "High blood pressure",
-      "obesityFocus": "Weight management focus",
-      "skinDisease": "Skin disease (eczema/psoriasis/chronic rashes)",
-      "jointPainArthritis": "Joint pain / arthritis",
-      "digestiveIssues": "Digestive issues (GERD/gastritis)",
-      "respiratoryIssues": "Respiratory issues"
-    },
-    "otherConditions": "Other conditions",
-    "medications": "Current medications",
-    "allergies": "Allergies / food restrictions",
-    "commaSeparated": "Comma-separated",
-    "lifestyle": "Lifestyle",
-    "activityLevel": "Daily activity level",
-    "select": "Select",
-    "activityLevels": {
-      "sedentary": "Sedentary",
-      "light": "Light",
-      "moderate": "Moderate",
-      "active": "Active"
-    },
-    "sleepHours": "Sleep hours",
-    "sleepQuality": "Sleep quality",
-    "sleepQualities": {
-      "poor": "Poor",
-      "fair": "Fair",
-      "good": "Good"
-    },
-    "stressLevel": "Stress level",
-    "stressLevels": {
-      "low": "Low",
-      "moderate": "Moderate",
-      "high": "High"
-    },
-    "exerciseHabits": "Exercise habits",
-    "exerciseHabitsPlaceholder": "e.g. Yoga 3x/week",
-    "workRoutine": "Work routine",
-    "workRoutinePlaceholder": "e.g. Desk job, 9-6",
-    "foodHabits": "Food habits",
-    "dietType": "Diet type",
-    "dietTypes": {
-      "vegetarian": "Vegetarian",
-      "non_vegetarian": "Non-vegetarian",
-      "eggetarian": "Eggetarian",
-      "vegan": "Vegan"
-    },
-    "waterIntakeLiters": "Water intake (liters/day)",
-    "preferredFoods": "Preferred foods",
-    "dislikedFoods": "Food dislikes",
-    "eatingTimings": "Eating timings",
-    "eatingTimingsPlaceholder": "e.g. Breakfast 8am, Lunch 1pm, Dinner 8pm",
-    "retakeAssessment": "Retake Prakriti assessment",
-    "cancel": "Cancel",
-    "saveProfile": "Save profile",
-    "saving": "Saving…",
-    "savedSuccess": "Wellness profile saved.",
-    "saveFailed": "Failed to save wellness profile."
+    "regionalPreference": "Regional Cuisine Preference",
+    "regionalPreferences": {
+      "north_indian": "🍲 North Indian",
+      "south_indian": "🥥 South Indian",
+      "indo_chinese": "🥢 Indo-Chinese",
+      "no_preference": "🌿 No Specific Preference"
+    }
   },
   "prescriptions": {
     "medicinesTitle": "Medicines, Herbs & Supplements",
@@ -2845,18 +2732,5 @@
       "tipsTitle": "Vaidya's Kitchen Wisdom",
       "copyRecipe": "Copy Recipe"
     }
-  },
-  "wellnessProfileForm": {
-    "regionalPreference": "Regional Cuisine Preference",
-    "regionalPreferences": {
-      "north_indian": "🍲 North Indian",
-      "south_indian": "🥥 South Indian",
-      "indo_chinese": "🥢 Indo-Chinese",
-      "no_preference": "🌿 No Specific Preference"
-    }
-  },
-  "adminPatient": {
-    "regionalCuisine": "Regional Cuisine Style",
-    "regionalAvoid": "Regional Dishes to Avoid / Modify"
   }
 }

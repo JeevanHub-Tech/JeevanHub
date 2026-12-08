@@ -256,7 +256,7 @@ function AppointmentSlots() {
 
 			{showManageSlots ? (
 				<div className="mb-8">
-					<SlotManagement doctorId={doctorId} token={auth.token} defaultPrice={auth.user?.price || 500} />
+					<SlotManagement doctorId={doctorId} token={auth.token} defaultPrice={auth.user?.price !== undefined && auth.user?.price !== null && auth.user?.price !== '' ? Number(auth.user.price) : 500} />
 				</div>
 			) : null}
 

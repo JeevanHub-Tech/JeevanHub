@@ -161,7 +161,9 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
     // Form state
     const [startTime, setStartTime] = useState('');
     const [duration, setDuration] = useState(30);
-    const [fee, setFee] = useState(0); // Default fee to 0
+    const initialDefaultFee = defaultPrice !== undefined && defaultPrice !== null && defaultPrice !== '' ? Number(defaultPrice) : 0;
+    const [doctorPrice, setDoctorPrice] = useState(initialDefaultFee);
+    const [fee, setFee] = useState(initialDefaultFee);
     const [consultationType, setConsultationType] = useState('Online');
     const [sessionType, setSessionType] = useState('1-to-1');
     const [maxCapacity, setMaxCapacity] = useState(1);
@@ -180,6 +182,14 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
     const [editSlotData, setEditSlotData] = useState({});
     const popoverRef = React.useRef(null);
     const modalRef = React.useRef(null);
+
+    useEffect(() => {
+        if (defaultPrice !== undefined && defaultPrice !== null && defaultPrice !== '') {
+            const parsed = Number(defaultPrice);
+            setDoctorPrice(parsed);
+            setFee(parsed);
+        }
+    }, [defaultPrice]);
 
     // Auto-scroll the timeline to the densest cluster of slots (average time)
     useEffect(() => {
@@ -304,6 +314,15 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
                     { headers: { Authorization: `Bearer ${token}` } }
                 );
                 
+                if (res.data) {
+                    if (res.data.price !== undefined && res.data.price !== null && res.data.price !== '') {
+                        const fetchedPrice = Number(res.data.price);
+                        setDoctorPrice(fetchedPrice);
+                        if (defaultPrice === undefined || defaultPrice === null || defaultPrice === '') {
+                            setFee(fetchedPrice);
+                        }
+                    }
+                }
                 if (res.data.availableSlots) {
                     // Ensure the slots are arrays of objects
                     const slots = res.data.availableSlots;
@@ -428,7 +447,7 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
                         type: 'added',
                         newStartTime: startTime,
                         newDuration: duration,
-                        newFee: fee === '' ? 0 : Number(fee),
+                        newFee: fee === '' ? doctorPrice : Number(fee),
                         newConsultationType: consultationType,
                         newSessionType: sessionType,
                         newMaxCapacity: maxCapacity === '' ? 2 : Number(maxCapacity)
@@ -441,7 +460,7 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
                     day: selectedDay,
                     startTime,
                     duration,
-                    fee: fee === '' ? 0 : Number(fee),
+                    fee: fee === '' ? doctorPrice : Number(fee),
                     consultationType,
                     sessionType,
                     maxCapacity: maxCapacity === '' ? 2 : Number(maxCapacity)
@@ -459,6 +478,7 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
             // Reset form
             setStartTime('');
             setDuration(30);
+            setFee(doctorPrice);
             setShowAddSlotForm(false);
             alert(t('slotManagement.alerts.slotAdded', 'Slot added successfully!'));
         } catch (error) {
@@ -1080,6 +1100,7 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
                         <div style={{ display: 'flex', gap: '10px' }}>
                             <button onClick={() => {
                                 if (typeof findBestAvailableTimeAndSet === 'function') findBestAvailableTimeAndSet();
+                                setFee(doctorPrice);
                                 setShowAddSlotForm(true);
                             }} style={{ background: '#3b82f6', color: 'white', padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>{t('slotManagement.addNewSlot', '+ Add New Slot')}</button>
                             {(() => {
@@ -1217,6 +1238,7 @@ const SlotManagement = ({ doctorId, token, defaultPrice }) => {
                         <div style={{ display: 'flex', gap: '10px' }}>
                             <button onClick={() => {
                                 findBestAvailableTimeAndSet();
+                                setFee(doctorPrice);
                                 setShowAddSlotForm(true);
                             }} style={{ background: '#3b82f6', color: 'white', padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>{t('slotManagement.addSlot', '+ Add Slot')}</button>
                             <button 

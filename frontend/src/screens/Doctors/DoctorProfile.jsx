@@ -15,12 +15,15 @@ import {
 	ShieldAlert,
 	CheckCircle2,
 	Clock,
+	Eye,
+	EyeOff,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { AuthContext } from "../../context/AuthContext";
 import defaultProfilePic from "../../media/default-profile.png";
 import { BACKEND_URL } from "../../config";
+import { clearDoctorsCache } from "../DoctorsScreen";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -129,6 +132,9 @@ const DoctorProfile = () => {
 		newPassword: "",
 		confirmPassword: "",
 	});
+	const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+	const [showNewPassword, setShowNewPassword] = useState(false);
+	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
 	const [zoomImage, setZoomImage] = useState(false);
 
@@ -282,6 +288,7 @@ const DoctorProfile = () => {
 			alert(t("doctorProfile.profileUpdated", "Profile updated successfully!"));
 
 			if (response.data.data) {
+				clearDoctorsCache();
 				const updated = response.data.data;
 				const refreshedSpec = Array.isArray(updated.specialization)
 					? updated.specialization.filter((s) => s && s !== "Not specified").join(", ")
@@ -1062,39 +1069,75 @@ const DoctorProfile = () => {
 							<FieldGroup>
 								<Field>
 									<FieldLabel htmlFor="currentPassword">{t("doctorProfile.currentPassword", "Current Password")}</FieldLabel>
-									<Input
-										id="currentPassword"
-										type="password"
-										name="currentPassword"
-										value={passwords.currentPassword}
-										onChange={handlePasswordChange}
-										placeholder={t("doctorProfile.currentPasswordPlaceholder", "Enter current password")}
-										required
-									/>
+									<div className="relative">
+										<Input
+											id="currentPassword"
+											type={showCurrentPassword ? "text" : "password"}
+											name="currentPassword"
+											value={passwords.currentPassword}
+											onChange={handlePasswordChange}
+											placeholder={t("doctorProfile.currentPasswordPlaceholder", "Enter current password")}
+											required
+											className="pr-10"
+										/>
+										<button
+											type="button"
+											tabIndex={-1}
+											onClick={() => setShowCurrentPassword((s) => !s)}
+											aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+											className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+										>
+											{showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+										</button>
+									</div>
 								</Field>
 								<Field>
 									<FieldLabel htmlFor="newPassword">{t("doctorProfile.newPassword", "New Password")}</FieldLabel>
-									<Input
-										id="newPassword"
-										type="password"
-										name="newPassword"
-										value={passwords.newPassword}
-										onChange={handlePasswordChange}
-										placeholder={t("doctorProfile.newPasswordPlaceholder", "Enter new password")}
-										required
-									/>
+									<div className="relative">
+										<Input
+											id="newPassword"
+											type={showNewPassword ? "text" : "password"}
+											name="newPassword"
+											value={passwords.newPassword}
+											onChange={handlePasswordChange}
+											placeholder={t("doctorProfile.newPasswordPlaceholder", "Enter new password")}
+											required
+											className="pr-10"
+										/>
+										<button
+											type="button"
+											tabIndex={-1}
+											onClick={() => setShowNewPassword((s) => !s)}
+											aria-label={showNewPassword ? "Hide password" : "Show password"}
+											className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+										>
+											{showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+										</button>
+									</div>
 								</Field>
 								<Field>
 									<FieldLabel htmlFor="confirmPassword">{t("doctorProfile.confirmNewPassword", "Confirm New Password")}</FieldLabel>
-									<Input
-										id="confirmPassword"
-										type="password"
-										name="confirmPassword"
-										value={passwords.confirmPassword}
-										onChange={handlePasswordChange}
-										placeholder={t("doctorProfile.confirmNewPasswordPlaceholder", "Confirm new password")}
-										required
-									/>
+									<div className="relative">
+										<Input
+											id="confirmPassword"
+											type={showConfirmPassword ? "text" : "password"}
+											name="confirmPassword"
+											value={passwords.confirmPassword}
+											onChange={handlePasswordChange}
+											placeholder={t("doctorProfile.confirmNewPasswordPlaceholder", "Confirm new password")}
+											required
+											className="pr-10"
+										/>
+										<button
+											type="button"
+											tabIndex={-1}
+											onClick={() => setShowConfirmPassword((s) => !s)}
+											aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+											className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+										>
+											{showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+										</button>
+									</div>
 								</Field>
 								<Button type="submit" className="w-fit cursor-pointer">
 									{t("doctorProfile.updatePassword", "Update Password")}

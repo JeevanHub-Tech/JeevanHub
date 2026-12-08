@@ -182,17 +182,19 @@ const OrderHistory = () => {
 				{!loading && !error && orders.length > 0 ? (
 					<Card className="mt-6 p-2">
 						<Tabs value={activeTab} onValueChange={setActiveTab}>
-							<TabsList variant="line" className="w-full justify-start gap-1 p-1">
-								{TAB_DEFS.map((tab) => (
-									<TabsTrigger key={tab.id} value={tab.id} className="gap-1.5 px-3 py-1.5">
-										<tab.icon className="size-4" aria-hidden="true" />
-										{t(tab.key, tab.label)}
-										<Badge variant="secondary" className="ml-1">
-											{tabCounts[tab.id] ?? 0}
-										</Badge>
-									</TabsTrigger>
-								))}
-							</TabsList>
+							<div className="w-full overflow-x-auto overflow-y-hidden touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+								<TabsList variant="line" className="h-auto w-max min-w-full justify-start gap-1 px-1 pt-1 pb-2">
+									{TAB_DEFS.map((tab) => (
+										<TabsTrigger key={tab.id} value={tab.id} className="flex-none shrink-0 gap-1.5 px-3 py-1.5 sm:flex-1">
+											<tab.icon className="size-4" aria-hidden="true" />
+											{t(tab.key, tab.label)}
+											<Badge variant="secondary" className="ml-1">
+												{tabCounts[tab.id] ?? 0}
+											</Badge>
+										</TabsTrigger>
+									))}
+								</TabsList>
+							</div>
 						</Tabs>
 					</Card>
 				) : null}

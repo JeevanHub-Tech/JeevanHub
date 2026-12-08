@@ -2,6 +2,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Languages } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 /**
  * LanguageToggle component:
  * Seamlessly toggles application language between English (en) and Hindi (hi)
@@ -18,7 +20,7 @@ export default function LanguageToggle({ className = "" }) {
 	};
 
 	return (
-		<div className={`relative inline-flex items-center ${className}`}>
+		<div className={cn("relative inline-flex items-center", className)}>
 			<button
 				type="button"
 				onClick={toggleLanguage}

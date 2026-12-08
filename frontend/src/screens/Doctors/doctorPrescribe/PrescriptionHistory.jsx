@@ -1,9 +1,11 @@
-import { FileText, Pill, Stethoscope, Image as ImageIcon, ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { FileText, Pill, Stethoscope, Image as ImageIcon, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BACKEND_URL } from "../../../config";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date";
 
 const BACKEND = BACKEND_URL || "http://localhost:8080";
@@ -246,10 +248,13 @@ const PreviousPrescriptionCard = ({ booking }) => {
 
 export function PrescriptionHistory({ prescriptions, loading, sharedRecords = [], currentBookingId }) {
 	const { t } = useTranslation();
+	const [showAll, setShowAll] = useState(false);
 	const past = (Array.isArray(prescriptions) ? prescriptions : [])
 		.filter((b) => b._id !== currentBookingId)
 		.filter((b) => (b.recommendedSupplements || []).length > 0 || b.diagnosis)
 		.sort((a, b) => new Date(b.dateOfAppointment) - new Date(a.dateOfAppointment));
+
+	const visiblePast = showAll ? past : past.slice(0, 2);
 
 	return (
 		<Card className="flex flex-col gap-6 p-4.5">
@@ -287,9 +292,31 @@ export function PrescriptionHistory({ prescriptions, loading, sharedRecords = []
 					</p>
 				) : (
 					<div className="grid gap-2.5">
-						{past.map((booking) => (
+						{visiblePast.map((booking) => (
 							<PreviousPrescriptionCard key={booking._id} booking={booking} />
 						))}
+
+						{past.length > 2 && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => setShowAll((prev) => !prev)}
+								className="mt-1 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+							>
+								{showAll ? (
+									<>
+										<ChevronUp size={14} />
+										{t("doctorPrescribe.showLess", "Show Less")}
+									</>
+								) : (
+									<>
+										<ChevronDown size={14} />
+										{t("doctorPrescribe.showMoreCount", "Show {{count}} More", { count: past.length - 2 })}
+									</>
+								)}
+							</Button>
+						)}
 					</div>
 				)}
 			</div>

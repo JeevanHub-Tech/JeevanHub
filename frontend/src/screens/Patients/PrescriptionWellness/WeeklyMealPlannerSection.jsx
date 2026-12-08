@@ -87,9 +87,9 @@ function WeeklyMealPlannerSection() {
 					) : null}
 				</div>
 			) : (
-				<div className="flex flex-wrap items-center justify-between gap-3 rounded-(--jh-radius-md) border border-emerald-600/30 bg-emerald-500/5 p-3.5 text-xs text-foreground">
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-secondary/50 p-3.5 text-xs text-foreground shadow-xs">
 					<div className="flex items-center gap-2.5">
-						<span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+						<span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
 							<Salad size={16} />
 						</span>
 						<div>
@@ -101,7 +101,7 @@ function WeeklyMealPlannerSection() {
 					</div>
 					<Link
 						to="/appointed-doctor"
-						className="inline-flex items-center gap-1 rounded-(--jh-radius-md) bg-emerald-600 px-3 py-1.5 font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+						className="inline-flex items-center gap-1 rounded-(--jh-radius-md) bg-primary px-3.5 py-2 font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
 					>
 						{t("weeklyMealPlanner.requestWithDoctor", "Request with Doctor →")}
 					</Link>

@@ -19,7 +19,7 @@ const SanjeevaniChatbot = ({ isFullScreen = false }) => {
     const location = useLocation();
     const [chatState, setChatState] = useState(() => {
         if (isFullScreen) return 'open';
-        if (location.pathname === '/') return 'peek';
+        if (location.pathname === '/' && (typeof window === 'undefined' || window.innerWidth >= 640)) return 'peek';
         return 'closed';
     });
     const [messages, setMessages] = useState([]);
@@ -385,10 +385,10 @@ const SanjeevaniChatbot = ({ isFullScreen = false }) => {
 
     const windowClass = isFullScreen
         ? "fixed inset-0 z-[999999] flex h-full max-h-dvh w-full max-w-full flex-col overflow-hidden rounded-none shadow-none"
-        : `w-95 max-w-[90vw] ${chatState === 'peek' ? 'h-auto min-h-45 max-h-[40vh]' : 'h-150 max-h-[85vh]'} flex flex-col overflow-hidden rounded-(--jh-radius-lg) bg-card shadow-(--jh-shadow-hover) transition-all duration-400 ease-(--jh-ease-organic) [transform-origin:bottom_right]`;
+        : `w-[calc(100vw-24px)] sm:w-95 max-w-95 ${chatState === 'peek' ? 'h-auto min-h-45 max-h-[40vh]' : 'h-150 max-h-[82dvh]'} flex flex-col overflow-hidden rounded-(--jh-radius-lg) bg-card shadow-(--jh-shadow-hover) transition-all duration-400 ease-(--jh-ease-organic) [transform-origin:bottom_right]`;
 
     return (
-        <div className={`sanjeevani-container font-sans ${isFullScreen ? 'fixed inset-0 z-[999999] max-h-dvh w-full max-w-full overflow-hidden rounded-none bg-(--jh-cream-tint) p-0' : 'fixed right-6 bottom-6 z-[9999]'}`}>
+        <div className={`sanjeevani-container font-sans ${isFullScreen ? 'fixed inset-0 z-[999999] max-h-dvh w-full max-w-full overflow-hidden rounded-none bg-(--jh-cream-tint) p-0' : 'fixed right-3 bottom-3 z-[9999] sm:right-6 sm:bottom-6'}`}>
             {(chatState !== 'closed' || isFullScreen) ? (
                 <div ref={chatbotRef} className={windowClass}>
                     <div className={`flex shrink-0 items-center justify-between bg-linear-to-br from-(--jh-olive-action) to-(--jh-olive-deep) px-5 py-4 ${isFullScreen ? 'pt-[calc(16px+env(safe-area-inset-top,0px))]' : ''}`}>
@@ -484,7 +484,7 @@ const SanjeevaniChatbot = ({ isFullScreen = false }) => {
                                     }
                                 }}
                                 rows={1}
-                                className={`h-10 flex-1 resize-none overflow-y-auto rounded-none border-none bg-transparent px-3.5 py-2.5 font-sans text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground ${isFullScreen ? 'text-base' : ''}`}
+                                className={`h-10 flex-1 resize-none overflow-y-auto rounded-none border-none bg-transparent px-3.5 py-2.5 font-sans text-sm leading-5 text-foreground outline-none placeholder:truncate placeholder:text-muted-foreground ${isFullScreen ? 'text-base' : ''}`}
                             />
                             <Button
                                 size="icon"

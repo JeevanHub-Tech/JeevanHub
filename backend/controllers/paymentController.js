@@ -249,3 +249,137 @@ exports.handleCashfreeWebhook = async (req, res) => {
         return res.status(500).json({ error: "Webhook error" });
     }
 };
+
+/**
+ * Hosted Cashfree PG Checkout page for Expo Go / Mobile Browser AuthSession.
+ * GET /api/payment/mobile-checkout
+ */
+exports.renderMobileCheckoutPage = (req, res) => {
+    const {
+        paymentSessionId = "",
+        orderId = "",
+        cfOrderId = "",
+        redirectUri = "jeevanhubmobile://cashfree-callback",
+    } = req.query;
+
+    const allowedRedirect = /^(jeevanhubmobile:\/\/|exp:\/\/|https?:\/\/)/i.test(String(redirectUri));
+    if (!allowedRedirect) {
+        return res.status(400).send("Invalid redirectUri");
+    }
+
+    if (!paymentSessionId || !orderId || !/^[A-Za-z0-9_-]+$/.test(String(orderId))) {
+        return res.status(400).send("Missing or invalid Cashfree session parameters");
+    }
+
+    const pgEnv = (cashfreeService.getPgConfig().env || "PROD").toUpperCase();
+    const mode = pgEnv === "PROD" || pgEnv === "PRODUCTION" ? "production" : "sandbox";
+    const safeJson = (val) => JSON.stringify(String(val || "")).replace(/</g, "\\u003c");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JeevanHub Cashfree Checkout</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8f4eb;
+      color: #2f3524;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 28px 22px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 8px 24px rgba(47, 53, 36, 0.08);
+    }
+    h1 { font-size: 18px; margin: 0 0 8px; color: #3f4f22; }
+    p { font-size: 13px; color: #5f6a55; margin: 0 0 18px; line-height: 1.5; }
+    button {
+      background: #4a5c28;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+    .cancel {
+      margin-top: 10px;
+      background: #eef2e3;
+      color: #3f4f22;
+    }
+  </style>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h1>JeevanHub Secure Checkout</h1>
+    <p id="statusMsg">Opening Cashfree payment window...</p>
+    <button id="payBtn" onclick="openCheckout()">Pay Now</button>
+    <button class="cancel" onclick="goBack('cancelled')">Cancel &amp; Return</button>
+  </div>
+  <script>
+    var redirectBase = ${safeJson(redirectUri)};
+    var sessionId = ${safeJson(paymentSessionId)};
+    var orderId = ${safeJson(orderId)};
+    var cfOrderId = ${safeJson(cfOrderId)};
+    var cfMode = ${safeJson(mode)};
+
+    function goBack(status, extra) {
+      var sep = redirectBase.indexOf('?') === -1 ? '?' : '&';
+      var q = 'status=' + encodeURIComponent(status) + '&orderId=' + encodeURIComponent(orderId);
+      if (cfOrderId) {
+        q += '&cfOrderId=' + encodeURIComponent(cfOrderId);
+      }
+      if (extra) {
+        Object.keys(extra).forEach(function (k) {
+          if (extra[k] !== undefined && extra[k] !== null) {
+            q += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]);
+          }
+        });
+      }
+      window.location.href = redirectBase + sep + q;
+    }
+
+    function openCheckout() {
+      if (typeof window.Cashfree !== "function") {
+        document.getElementById("statusMsg").textContent = "Cashfree SDK failed to load. Please retry.";
+        return;
+      }
+      var cashfree = window.Cashfree({ mode: cfMode });
+      cashfree.checkout({
+        paymentSessionId: sessionId,
+        redirectTarget: "_modal"
+      }).then(function (result) {
+        if (result && result.error) {
+          goBack("failed", { error: result.error.message || "Payment was not completed." });
+          return;
+        }
+        goBack("success");
+      }).catch(function (err) {
+        goBack("failed", { error: (err && err.message) || "Payment failed." });
+      });
+    }
+
+    window.addEventListener("load", function () {
+      setTimeout(openCheckout, 250);
+    });
+  </script>
+</body>
+</html>`;
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.status(200).send(html);
+};

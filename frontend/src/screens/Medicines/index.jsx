@@ -28,6 +28,12 @@ import MedicineCard from "./MedicineCard";
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 400;
 
+let categoriesCache = null;
+const medicinesQueryCache = new Map();
+const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+
+const getQueryKey = (params) => JSON.stringify(params);
+
 // Builds the compact page-number sequence with ellipses, e.g. [1, "...", 4, 5, 6, "...", 20]
 const buildPageList = (current, total) => {
 	if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -81,12 +87,6 @@ const Medicines = () => {
 		sort: "name",
 		page: "1",
 	});
-
-let categoriesCache = null;
-const medicinesQueryCache = new Map();
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
-
-const getQueryKey = (params) => JSON.stringify(params);
 
 	const initialQueryKey = getQueryKey({
 		page: Number(filters.page) || 1,

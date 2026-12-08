@@ -96,32 +96,55 @@ exports.getAllBlogs = async (req, res) => {
 
         const [aiBlogs, normalBlogs] = await Promise.all([aiBlogsPromise, normalBlogsPromise]);
 
-        const normalizedNormalBlogs = normalBlogs.map(blog => ({
-            _id: blog._id,
-            title: blog.title,
-            description: blog.description, // <-- Normal Tiptap HTML content
-            date: blog.date,
-            authorName: blog.authorName,
-            category: blog.category,
-            type: 'normal',//expert written
-            // Add image for frontend consistency (if available)
-            image: blog.image || null,
-        }));
+        const getYoutubeIdFromHtml = (html = '') => {
+            const match = String(html).match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{6,})/i);
+            return match ? match[1] : null;
+        };
 
-        const normalizedAIBlogs = aiBlogs.map(blog => ({
-            _id: blog._id,
-            title: blog.title,
-            url: blog.url,
-            category: blog.tags.join(', '),
-            // --- FIX IS HERE: Change 'content.text' to 'content.html' ---
-            description: blog.content.html,
-            // -----------------------------------------------------------
-            date: blog.timestamp,
-            authorName: blog.user.name,
-            type: 'ai',
-            // Since AI schema doesn't have a top-level 'image', handle it if you need one later
-            image: blog.content.images?.[0]?.url || null,
-        }));
+        const normalizedNormalBlogs = normalBlogs.map(blog => {
+            const isVideo = /<iframe|<video/i.test(blog.description || '');
+            const youtubeId = isVideo ? getYoutubeIdFromHtml(blog.description) : null;
+            return {
+                _id: blog._id,
+                title: blog.title,
+                description: blog.description, // <-- Normal Tiptap/Lexical HTML content
+                date: blog.date,
+                authorName: blog.authorName,
+                category: blog.category,
+                type: isVideo ? 'Video' : 'normal',
+                image: blog.image || (youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null),
+            };
+        });
+
+        const getYoutubeId = (blog) => {
+            const embed = (blog.content?.embeds || []).find((e) => e.type === 'youtube' && e.embedCode);
+            if (embed) return embed.embedCode;
+            const videoUrl = blog.content?.videos?.[0]?.url || '';
+            const match = videoUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
+            return match ? match[1] : null;
+        };
+
+        const normalizedAIBlogs = aiBlogs.map(blog => {
+            const isVideo = Boolean(blog.content?.videos?.length) ||
+                Boolean(blog.content?.embeds?.some((e) => e.type === 'youtube')) ||
+                /<iframe|<video/i.test(blog.content?.html || '');
+            const youtubeId = isVideo ? getYoutubeId(blog) : null;
+
+            return {
+                _id: blog._id,
+                title: blog.title,
+                url: blog.url,
+                category: (blog.tags || []).join(', '),
+                tags: blog.tags || [],
+                description: blog.content?.html || '',
+                date: blog.timestamp,
+                authorName: blog.user?.name || 'Admin',
+                type: isVideo ? 'Video' : 'ai',
+                videos: blog.content?.videos || [],
+                embeds: blog.content?.embeds || [],
+                image: blog.content?.images?.[0]?.url || (youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null),
+            };
+        });
 
         const allBlogs = [...normalizedAIBlogs, ...normalizedNormalBlogs];
 

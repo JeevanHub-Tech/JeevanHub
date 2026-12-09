@@ -45,6 +45,7 @@ const PatientProfile = () => {
 
 	const [isEditing, setIsEditing] = useState(false);
 	const [loading, setLoading] = useState(false);
+	const [savedSnapshot, setSavedSnapshot] = useState(null);
 	const [patientData, setPatientData] = useState({
 		firstName: "",
 		lastName: "",
@@ -81,17 +82,19 @@ const PatientProfile = () => {
 					formattedDob = new Date(response.data.dob).toISOString().split("T")[0];
 				}
 
-				setPatientData({
+				const hydrated = {
 					firstName: response.data.firstName || "",
 					lastName: response.data.lastName || "",
 					email: response.data.email || "",
 					phone: response.data.phone || "",
 					dob: formattedDob,
-					gender: response.data.gender || "",
+					gender: response.data.gender === "Other" ? "Others" : (response.data.gender || ""),
 					zipCode: response.data.zipCode || "",
 					address: response.data.address || "",
 					profileImage: response.data.profileImage || "",
-				});
+				};
+				setPatientData(hydrated);
+				setSavedSnapshot(hydrated);
 			} catch (error) {
 				console.error("Error fetching patient data:", error);
 				alert("Failed to load profile details.");
@@ -152,14 +155,28 @@ const PatientProfile = () => {
 			alert("Profile updated successfully!");
 
 			if (response.data.data) {
+				const d = response.data.data;
+				const nextSnapshot = {
+					firstName: d.firstName || "",
+					lastName: d.lastName || "",
+					email: d.email || patientData.email || "",
+					phone: d.phone || "",
+					dob: d.dob ? new Date(d.dob).toISOString().split("T")[0] : patientData.dob,
+					gender: d.gender === "Other" ? "Others" : (d.gender || ""),
+					zipCode: d.zipCode || "",
+					address: d.address || "",
+					profileImage: d.profileImage || patientData.profileImage || "",
+				};
+				setPatientData(nextSnapshot);
+				setSavedSnapshot(nextSnapshot);
 				setAuth((prev) => ({
 					...prev,
 					user: {
 						...prev.user,
-						firstName: response.data.data.firstName,
-						lastName: response.data.data.lastName,
-						profileImage: response.data.data.profileImage,
-						phone: response.data.data.phone,
+						firstName: d.firstName,
+						lastName: d.lastName,
+						profileImage: d.profileImage,
+						phone: d.phone,
 					},
 				}));
 			}
@@ -167,7 +184,7 @@ const PatientProfile = () => {
 			setIsEditing(false);
 		} catch (error) {
 			console.error("Error updating profile:", error);
-			alert("Failed to update profile.");
+			alert(error.response?.data?.message || "Failed to update profile.");
 		} finally {
 			setLoading(false);
 		}
@@ -175,6 +192,9 @@ const PatientProfile = () => {
 
 	const handlePasswordSubmit = async (e) => {
 		e.preventDefault();
+		if (passwords.newPassword.length < 8) {
+			return alert("New password must be at least 8 characters long.");
+		}
 		if (passwords.newPassword !== passwords.confirmPassword) {
 			return alert("New passwords do not match!");
 		}
@@ -317,7 +337,14 @@ const PatientProfile = () => {
 									<Button size="sm" onClick={handleSaveProfile} disabled={loading}>
 										{loading ? t("patientProfile.saving", "Saving...") : t("patientProfile.save", "Save")}
 									</Button>
-									<Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>
+									<Button
+										size="sm"
+										variant="ghost"
+										onClick={() => {
+											if (savedSnapshot) setPatientData(savedSnapshot);
+											setIsEditing(false);
+										}}
+									>
 										{t("patientProfile.cancel", "Cancel")}
 									</Button>
 								</div>
@@ -352,7 +379,7 @@ const PatientProfile = () => {
 									<SelectContent>
 										<SelectItem value="Male">{t("patientProfile.genderOptions.male", "Male")}</SelectItem>
 										<SelectItem value="Female">{t("patientProfile.genderOptions.female", "Female")}</SelectItem>
-										<SelectItem value="Other">{t("patientProfile.genderOptions.other", "Other")}</SelectItem>
+										<SelectItem value="Others">{t("patientProfile.genderOptions.other", "Others")}</SelectItem>
 									</SelectContent>
 								</Select>
 							</Field>

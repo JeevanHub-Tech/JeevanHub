@@ -61,14 +61,28 @@ exports.updatePatient = async (req, res) => {
 
 		if (patient) {
 			if (updates.profileImage !== undefined) patient.profileImage = updates.profileImage;
-			if (updates.firstName !== undefined) patient.firstName = updates.firstName;
-			if (updates.lastName !== undefined) patient.lastName = updates.lastName;
-			if (updates.email !== undefined) patient.email = updates.email;
+			if (updates.firstName !== undefined) patient.firstName = String(updates.firstName).trim();
+			if (updates.lastName !== undefined) patient.lastName = String(updates.lastName).trim();
+			if (updates.email !== undefined) patient.email = String(updates.email).trim();
 			if (updates.dateOfBirth !== undefined) patient.dob = updates.dateOfBirth;
-			if (updates.gender !== undefined) patient.gender = updates.gender;
-			if (updates.pincode !== undefined) patient.zipCode = updates.pincode;
-			if (updates.address !== undefined) patient.address = updates.address;
-			if (updates.phone !== undefined) patient.phone = updates.phone;
+			if (updates.gender !== undefined) {
+				patient.gender = updates.gender === 'Other' ? 'Others' : updates.gender;
+			}
+			if (updates.countryCode !== undefined && updates.countryCode !== '') {
+				patient.countryCode = String(updates.countryCode).trim();
+			}
+			if (updates.pincode !== undefined) {
+				const cleanPin = String(updates.pincode).trim();
+				patient.zipCode = cleanPin === 'Not specified' ? '' : cleanPin;
+			}
+			if (updates.address !== undefined) {
+				const cleanAddr = String(updates.address).trim();
+				patient.address = cleanAddr === 'Not specified' ? '' : cleanAddr;
+			}
+			if (updates.phone !== undefined) {
+				const cleanPhone = String(updates.phone).trim();
+				patient.phone = cleanPhone === 'Not specified' ? '' : cleanPhone;
+			}
 
 			await patient.save();
 			console.log("Updated Patient details successfully");
@@ -82,6 +96,10 @@ exports.updatePatient = async (req, res) => {
 		return res.status(404).json({ message: "Patient not found" });
 	} catch (error) {
 		console.error("Error updating patient:", error);
+		if (error.name === 'ValidationError' || error.name === 'CastError') {
+			const firstErr = error.errors ? Object.values(error.errors)[0]?.message : error.message;
+			return res.status(400).json({ message: firstErr || "Invalid patient details", error: error.message });
+		}
 		res.status(500).json({ message: "Failed to update patient", error: error.message });
 	}
 }
